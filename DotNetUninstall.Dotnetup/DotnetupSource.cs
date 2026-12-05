@@ -281,8 +281,22 @@ public sealed class DotnetupSource : IInstallationSource
             message += $" {_contextDescription}";
         }
 
+        message += PlatformNote(OperatingSystem.IsLinux());
+
         return message;
     }
+
+    /// <summary>
+    /// Extra explanation for Linux, where dotnetup is the only installation source this app manages.
+    /// </summary>
+    /// <remarks>
+    /// An empty list would otherwise read as "nothing is installed" when the real situation is that
+    /// system-wide .NET is owned by the package manager, which this app does not touch.
+    /// </remarks>
+    internal static string PlatformNote(bool isLinux)
+        => isLinux
+            ? " On Linux this app manages dotnetup installs only; .NET installed with a package manager (apt, dnf, snap) is not listed here and should be removed with that package manager."
+            : string.Empty;
 
     private static string FirstLine(string value)
     {

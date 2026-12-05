@@ -148,7 +148,7 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>Shown when dotnetup is absent, so the user knows the app is not simply missing entries.</summary>
     public string DotnetupMissingHint
-        => "dotnetup installs are not managed by this app yet. Install dotnetup to have its SDKs and runtimes listed here too.";
+        => "Install dotnetup to have its SDKs and runtimes listed and managed here too.";
 
     /// <summary>
     /// True when at least one listed entry can only be removed with administrator rights. A list that

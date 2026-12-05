@@ -292,4 +292,13 @@ public class DotnetupSourceTests
         Assert.That(arguments, Does.Contain("/Users/dev/My Projects/.dotnet"));
         Assert.That(arguments.Count(a => a.Contains("My Projects")), Is.EqualTo(1));
     }
+
+    [Test]
+    public void LinuxNoteExplainsThatPackageManagerInstallsAreNotListed()
+    {
+        var note = DotnetupSource.PlatformNote(isLinux: true);
+
+        Assert.That(note, Does.Contain("package manager"));
+        Assert.That(DotnetupSource.PlatformNote(isLinux: false), Is.Empty);
+    }
 }
