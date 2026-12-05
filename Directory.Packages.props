@@ -24,5 +24,7 @@
     <PackageVersion Include="GitVersion.MsBuild" Version="6.5.0" />
     <!-- GitHub REST API client -->
     <PackageVersion Include="Octokit" Version="14.0.0" />
+    <!-- DevFlow UI automation agent (Debug builds only) -->
+    <PackageVersion Include="LeXtudio.DevFlow.Agent.Uno" Version="0.3.1" />
   </ItemGroup>
 </Project>

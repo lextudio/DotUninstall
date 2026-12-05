@@ -1,11 +1,9 @@
 <Project Sdk="Uno.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0-desktop</TargetFramework>
-
     <OutputType>Exe</OutputType>
     <OutputType Condition=" '$(RuntimeIdentifier)' != '' and $(RuntimeIdentifier.StartsWith('win-')) ">WinExe</OutputType>
     <UnoSingleProject>true</UnoSingleProject>
-
     <!-- Display name -->
     <ApplicationTitle>DotUninstall</ApplicationTitle>
     <!-- App Identifier -->
@@ -23,7 +21,6 @@
     <Description>UI for Microsoft's dotnet-core-uninstall utility powered by Uno Platform.</Description>
     <!-- Windows executable icon (generated via scripts/generate-icons.ps1) -->
     <ApplicationIcon Condition="Exists('Assets/Images/app.ico')">Assets/Images/app.ico</ApplicationIcon>
-
     <!--
       UnoFeatures let's you quickly add and manage implicit package references based on the features you want to use.
       https://aka.platform.uno/singleproject-features
@@ -41,10 +38,9 @@
       ThemeService;
       SkiaRenderer;
     </UnoFeatures>
-  <!-- Lightweight informational version: just semantic version (e.g., 1.0.2 or 1.1.0-beta.1) -->
-  <AssemblyInformationalVersion Condition="'$(GitVersion_SemVer)' != ''">$(GitVersion_SemVer)</AssemblyInformationalVersion>
+    <!-- Lightweight informational version: just semantic version (e.g., 1.0.2 or 1.1.0-beta.1) -->
+    <AssemblyInformationalVersion Condition="'$(GitVersion_SemVer)' != ''">$(GitVersion_SemVer)</AssemblyInformationalVersion>
   </PropertyGroup>
-
   <ItemGroup>
     <PackageReference Include="NuGet.Versioning" />
     <PackageReference Include="Mono.Posix" />
@@ -54,19 +50,23 @@
     </PackageReference>
     <PackageReference Include="Octokit" />
   </ItemGroup>
-
+  <!--
+    DevFlow UI automation agent: debug builds only, so it never ships in a release package.
+    It exposes a local HTTP endpoint for inspecting and driving the running window.
+  -->
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <PackageReference Include="LeXtudio.DevFlow.Agent.Uno" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Tooling\UninstallTooling.csproj" />
     <ProjectReference Include="..\DotNetUninstall.Core\DotNetUninstall.Core.csproj" />
+    <ProjectReference Include="..\DotNetUninstall.Dotnetup\DotNetUninstall.Dotnetup.csproj" />
   </ItemGroup>
-
   <ItemGroup>
     <EmbeddedResource Include="MetadataSnapshot\**\*.json" />
   </ItemGroup>
-
   <PropertyGroup Condition="'$(Configuration)'=='Debug' or '$(IsUiAutomationMappingEnabled)'=='True'">
     <IsUiAutomationMappingEnabled>True</IsUiAutomationMappingEnabled>
     <DefineConstants>$(DefineConstants);USE_UITESTS</DefineConstants>
   </PropertyGroup>
-
 </Project>

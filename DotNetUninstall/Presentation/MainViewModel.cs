@@ -7,6 +7,9 @@ using System.Text.Json.Serialization; // For JsonPropertyName attributes mapping
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DotNetUninstall.Core.Interaction;
+using DotNetUninstall.Core.Providers;
+using DotNetUninstall.Dotnetup;
 using DotNetUninstall.Models;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
@@ -22,6 +25,8 @@ namespace DotNetUninstall.Presentation;
 public partial class MainViewModel : ObservableObject
 {
     private readonly INavigator _navigator;
+    private readonly IUserConfirmation _userConfirmation;
+    private readonly InventoryService _inventory;
 
     public ObservableCollection<DotnetInstallEntry> SdkItems { get; } = new();
     public ObservableCollection<DotnetInstallEntry> RuntimeItems { get; } = new();
@@ -46,6 +51,13 @@ public partial class MainViewModel : ObservableObject
 
     public bool CanPerformUninstalls
         => !OperatingSystem.IsMacOS() || IsElevated; // On macOS require elevation
+
+    /// <summary>
+    /// Whether this particular entry can be removed right now: the source must allow it, and
+    /// elevation is only demanded for entries that actually need it (platform installs).
+    /// </summary>
+    public bool CanUninstallEntry(DotnetInstallEntry? entry)
+        => entry is { CanUninstall: true } && (!entry.RequiresElevation || CanPerformUninstalls);
 
     [ObservableProperty]
     private bool isLoading;
@@ -95,6 +107,16 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private bool isUpdateBannerDismissed;
 
+    /// <summary>
+    /// Set from inventory diagnostics when the dotnetup source cannot be used, e.g. because it is
+    /// not installed. Null means there is nothing to report.
+    /// </summary>
+    [ObservableProperty]
+    private string? dotnetupStatusMessage;
+
+    [ObservableProperty]
+    private bool isDotnetupBannerDismissed;
+
     public bool ShowSnapshotBanner => IsUsingSnapshot && !IsSnapshotBannerDismissed;
 
     public bool ShowCachedLiveBanner => IsUsingCachedLive && !IsCachedLiveBannerDismissed;
@@ -118,12 +140,41 @@ public partial class MainViewModel : ObservableObject
     public string ElevationOfferMessage
         => "Some uninstall operations may require administrator rights. Relaunch with elevated privileges to uninstall all entries.";
 
+    /// <summary>True when the dotnetup source has something to say and the user has not dismissed it.</summary>
+    public bool ShowDotnetupBanner
+        => !string.IsNullOrWhiteSpace(DotnetupStatusMessage) && !IsDotnetupBannerDismissed;
+
+    public string DotnetupBannerMessage => DotnetupStatusMessage ?? string.Empty;
+
+    /// <summary>Shown when dotnetup is absent, so the user knows the app is not simply missing entries.</summary>
+    public string DotnetupMissingHint
+        => "dotnetup installs are not managed by this app yet. Install dotnetup to have its SDKs and runtimes listed here too.";
+
+    /// <summary>
+    /// True when at least one listed entry can only be removed with administrator rights. A list that
+    /// only holds user-owned entries (for example dotnetup's) gains nothing from an elevation offer.
+    /// </summary>
+    public bool AnyEntryNeedsElevation
+        => SdkItems.Concat(RuntimeItems).Any(e => e.CanUninstall && e.RequiresElevation);
+
+    public bool ShowElevationOfferBanner => ShowElevationOffer && AnyEntryNeedsElevation;
+
+    /// <summary>
+    /// Explains why an entry's Uninstall button is disabled by the missing elevation, or null when
+    /// elevation is not what is in the way.
+    /// </summary>
+    public string? UninstallElevationHint(DotnetInstallEntry? entry)
+        => entry is { CanUninstall: true, RequiresElevation: true } && !CanPerformUninstalls
+            ? "Administrator rights are required to uninstall this entry. Relaunch as administrator first."
+            : null;
+
     public int ActiveBannerCount
         => (ShowSnapshotBanner ? 1 : 0)
         + (ShowCachedLiveBanner ? 1 : 0)
         + (ShowUpdateBanner ? 1 : 0)
         + (ShowElevationWarning ? 1 : 0)
-        + (ShowElevationOffer ? 1 : 0);
+        + (ShowElevationOfferBanner ? 1 : 0)
+        + (ShowDotnetupBanner ? 1 : 0);
 
     public bool HasActiveBanners => ActiveBannerCount > 0;
 
@@ -163,9 +214,14 @@ public partial class MainViewModel : ObservableObject
     public string Title { get; }
     public string AppVersion => GetCurrentVersion();
 
-    public MainViewModel(IStringLocalizer localizer, IOptions<AppConfig> appInfo, INavigator navigator)
+    public MainViewModel(IStringLocalizer localizer, IOptions<AppConfig> appInfo, INavigator navigator, IUserConfirmation userConfirmation, InventoryService inventory)
     {
         _navigator = navigator;
+        // The elevation offer depends on what is listed, so follow the lists.
+        SdkItems.CollectionChanged += (_, _) => OnEntriesChangedForElevation();
+        RuntimeItems.CollectionChanged += (_, _) => OnEntriesChangedForElevation();
+        _userConfirmation = userConfirmation ?? throw new ArgumentNullException(nameof(userConfirmation));
+        _inventory = inventory ?? throw new ArgumentNullException(nameof(inventory));
         Title = $".NET Uninstall Tool UI - {localizer["ApplicationName"]} {appInfo?.Value?.Environment}";
         RefreshCommand = new AsyncRelayCommand(RefreshAsync);
         UninstallCommand = new AsyncRelayCommand<DotnetInstallEntry>(UninstallAsync, _ => HasUninstallTool);
@@ -288,6 +344,7 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnShowElevationOfferChanged(bool value)
     {
+        OnPropertyChanged(nameof(ShowElevationOfferBanner));
         RaiseBannerNotificationStateChanged();
     }
 
@@ -306,6 +363,21 @@ public partial class MainViewModel : ObservableObject
     partial void OnIsUpdateBannerDismissedChanged(bool value)
     {
         OnPropertyChanged(nameof(ShowUpdateBanner));
+        RaiseBannerNotificationStateChanged();
+    }
+
+    partial void OnDotnetupStatusMessageChanged(string? value)
+    {
+        // A fresh diagnosis should be visible again even if an earlier one was dismissed.
+        IsDotnetupBannerDismissed = false;
+        OnPropertyChanged(nameof(ShowDotnetupBanner));
+        OnPropertyChanged(nameof(DotnetupBannerMessage));
+        RaiseBannerNotificationStateChanged();
+    }
+
+    partial void OnIsDotnetupBannerDismissedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowDotnetupBanner));
         RaiseBannerNotificationStateChanged();
     }
 
@@ -351,13 +423,27 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void DismissDotnetupBanner()
+    {
+        IsDotnetupBannerDismissed = true;
+    }
+
+    [RelayCommand]
     private void DismissAllBanners()
     {
         IsSnapshotBannerDismissed = true;
         IsCachedLiveBannerDismissed = true;
         IsUpdateBannerDismissed = true;
+        IsDotnetupBannerDismissed = true;
         ShowElevationWarning = false;
         ShowElevationOffer = false;
+    }
+
+    private void OnEntriesChangedForElevation()
+    {
+        OnPropertyChanged(nameof(AnyEntryNeedsElevation));
+        OnPropertyChanged(nameof(ShowElevationOfferBanner));
+        RaiseBannerNotificationStateChanged();
     }
 
     private void RaiseBannerNotificationStateChanged()
@@ -388,21 +474,28 @@ public partial class MainViewModel : ObservableObject
     }
 
 
+    /// <summary>
+    /// Turns source diagnostics into the message-center banner. A source being unavailable is
+    /// reported but never treated as an error: the entries from other sources are unaffected.
+    /// </summary>
+    private void PublishSourceDiagnostics(IReadOnlyList<SourceDiagnostic> diagnostics)
+    {
+        var dotnetup = diagnostics.FirstOrDefault(
+            d => string.Equals(d.SourceId, DotnetupSource.SourceId, StringComparison.OrdinalIgnoreCase));
+
+        DotnetupStatusMessage = dotnetup?.Message;
+    }
+
     private async Task ListFromEmbeddedAsync()
     {
         var parsed = new List<DotnetInstallEntry>();
         try
         {
-            var list = DotNetUninstall.Tooling.BundleListing.List();
-            foreach (var e in list)
-            {
-                parsed.Add(new DotnetInstallEntry(e.Type, e.Type, e.Version, e.Architecture, e.CanUninstall, e.Reason)
-                {
-                    UninstallCommand = e.UninstallCommand,
-                    DisplayName = e.DisplayName,
-                    SubType = e.SubType
-                });
-            }
+            // Discovery goes through the inventory facade so that additional installation sources
+            // can be added without touching this view model.
+            var snapshot = await _inventory.GetAsync();
+            parsed.AddRange(snapshot.Items);
+            PublishSourceDiagnostics(snapshot.Diagnostics);
         }
         catch (Exception ex)
         {
@@ -1007,20 +1100,31 @@ public partial class MainViewModel : ObservableObject
     private async Task UninstallAsync(DotnetInstallEntry? entry)
     {
         if (entry == null) return;
-        // Internal logic always available
+        // The UI disables the button, but the command is the actual gate.
+        if (entry.RequiresElevation && !CanPerformUninstalls)
+        {
+            ErrorMessage = "Administrator rights are required to uninstall this entry. Relaunch as administrator first.";
+            return;
+        }
         ErrorMessage = null;
         StatusMessage = $"Uninstalling {entry.Type} {entry.Version}...";
         try
         {
             if (string.IsNullOrWhiteSpace(entry.UninstallCommand)) { ErrorMessage = "Missing uninstall command."; return; }
-            // Simple confirmation: in UI frameworks without dialog support fallback to console; else proceed.
+            // Explicit confirmation is mandatory; if no prompt can be shown, the operation is refused.
             if (!await ConfirmAsync($"Are you sure you want to uninstall {entry.Type} {entry.Version}?"))
             {
-                StatusMessage = "Uninstall canceled.";
+                if (string.IsNullOrEmpty(ErrorMessage))
+                {
+                    StatusMessage = "Uninstall canceled.";
+                }
                 return;
             }
-            var (success, err) = DotNetUninstall.Tooling.BundleListing.Uninstall(new DotNetUninstall.Tooling.BundleInfoEntry(entry.Type, entry.Version, entry.Architecture, entry.CanUninstall, entry.Reason, entry.Version, entry.UninstallCommand));
-            if (!success) ErrorMessage = err ?? "Uninstall failed.";
+            var result = await _inventory.UninstallAsync(entry);
+            if (!result.Succeeded)
+            {
+                ErrorMessage = result.Message ?? "Uninstall failed.";
+            }
         }
         catch (Exception ex)
         {
@@ -1032,32 +1136,31 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    private Task<bool> ConfirmAsync(string message)
+    private async Task<bool> ConfirmAsync(string message)
     {
-#if WINDOWS
+        var request = new UserConfirmationRequest(
+            Title: "Confirm Uninstall",
+            Message: message,
+            ApproveText: "Uninstall",
+            DeclineText: "Cancel");
+
         try
         {
-            var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog
+            var outcome = await _userConfirmation.ConfirmAsync(request);
+            if (outcome != UserConfirmationOutcome.Approved && outcome != UserConfirmationOutcome.Declined)
             {
-                Title = "Confirm Uninstall",
-                Content = message,
-                PrimaryButtonText = "Uninstall",
-                CloseButtonText = "Cancel"
-            };
-            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(Microsoft.UI.Xaml.Window.Current);
-            WinRT.Interop.InitializeWithWindow.Initialize(dialog, hwnd);
-            var tcs = new TaskCompletionSource<bool>();
-            _ = dialog.ShowAsync().AsTask().ContinueWith(t =>
-            {
-                var result = t.Result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary;
-                tcs.TrySetResult(result);
-            });
-            return tcs.Task;
+                // Fail closed: surface the reason instead of silently doing nothing.
+                ErrorMessage = "Could not display the confirmation prompt; the uninstall was aborted.";
+            }
+
+            return outcome == UserConfirmationOutcome.Approved;
         }
-        catch { }
-#endif
-        // Fallback immediate approve (could extend with platform-specific dialogs later)
-        return Task.FromResult(true);
+        catch (Exception ex)
+        {
+            // Fail closed: an unexpected prompt failure is never an approval.
+            ErrorMessage = $"Could not display the confirmation prompt ({ex.Message}); the uninstall was aborted.";
+            return false;
+        }
     }
 
     private async Task BrowseAsync()
