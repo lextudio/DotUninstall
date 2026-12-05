@@ -39,7 +39,7 @@ jobs:
     name: Check the tag
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Validate the tag
@@ -62,11 +62,11 @@ jobs:
     needs: prepare
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           submodules: recursive
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - name: Build the DMG
@@ -89,7 +89,7 @@ jobs:
           archs=$(lipo -archs "$exe")
           echo "archs: $archs"
           [[ "$archs" == *arm64* && "$archs" == *x86_64* ]] || { echo "::error::The app is not universal ($archs)."; exit 1; }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-macos
           path: artifacts/release/DotUninstall-macos-*.dmg
@@ -100,11 +100,11 @@ jobs:
     needs: prepare
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           submodules: recursive
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - name: Build the executables
@@ -122,7 +122,7 @@ jobs:
             if ($head[0] -ne 0x4D -or $head[1] -ne 0x5A) { throw "$($f.Name) is not a PE file." }
             Write-Host "$($f.Name): $([math]::Round($f.Length / 1MB, 1)) MB"
           }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-windows
           path: artifacts/release/DotUninstall-win-*.exe
@@ -133,11 +133,11 @@ jobs:
     needs: prepare
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           submodules: recursive
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - name: Build the archives
@@ -167,7 +167,7 @@ jobs:
           set -e
           cat "$dir/run.log" | tail -20
           [[ $code -eq 124 ]] || { echo "::error::The app exited early with code $code instead of staying up."; exit 1; }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-linux
           path: artifacts/release/DotUninstall-linux-*.tar.xz
@@ -182,10 +182,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts/release
           pattern: dist-*
