@@ -22,6 +22,9 @@ public sealed class DialogUserConfirmation : IUserConfirmation
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
+    /// <summary>The prompt currently on screen, if any. Read by the Debug automation actions.</summary>
+    internal static ContentDialog? Current { get; private set; }
+
     public async Task<UserConfirmationOutcome> ConfirmAsync(
         UserConfirmationRequest request,
         CancellationToken cancellationToken = default)
@@ -68,6 +71,7 @@ public sealed class DialogUserConfirmation : IUserConfirmation
                 }
             };
 
+            Current = dialog;
             var result = await dialog.ShowAsync().AsTask(cancellationToken).ConfigureAwait(true);
 
             return result == ContentDialogResult.Primary
@@ -81,6 +85,7 @@ public sealed class DialogUserConfirmation : IUserConfirmation
         }
         finally
         {
+            Current = null;
             _gate.Release();
         }
     }
