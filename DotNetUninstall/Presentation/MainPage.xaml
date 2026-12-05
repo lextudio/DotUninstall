@@ -37,6 +37,7 @@
     <DataTemplate x:Key="HeaderTemplate">
       <Border
         Margin="8,0,8,10"
+        Tag="ChannelCard"
         BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
         BorderThickness="1"
         CornerRadius="8">
@@ -334,15 +335,15 @@
           Orientation="Horizontal"
           Spacing="6">
           <controls:SingleBadge
-            Background="{ThemeResource Badge.Stage.Value}"
+            Background="{ThemeResource Badge.Soft.Neutral.Background}"
             FontSize="{StaticResource FontSize.Badge}"
-            Foreground="White"
+            Foreground="{ThemeResource Badge.Soft.Neutral.Foreground}"
             Text="{Binding StageNote}"
             Visibility="{Binding StageNote, Converter={StaticResource NullToVisibilityConverter}}" />
           <controls:SingleBadge
-            Background="{ThemeResource Badge.Security.Value}"
+            Background="{ThemeResource Badge.Soft.Info.Background}"
             FontSize="{StaticResource FontSize.Badge}"
-            Foreground="White"
+            Foreground="{ThemeResource Badge.Soft.Info.Foreground}"
             Text="{Binding SecurityPatchNote}"
             ToolTipService.ToolTip="{Binding SecurityTooltip}"
             Visibility="{Binding SecurityPatchNote, Converter={StaticResource NullToVisibilityConverter}}" />
@@ -354,9 +355,9 @@
             ToolTipService.ToolTip="{Binding SecurityTooltip}"
             Visibility="{Binding UnpatchedNote, Converter={StaticResource NullToVisibilityConverter}}" />
           <controls:SingleBadge
-            Background="{ThemeResource Badge.Eol.Value}"
+            Background="{ThemeResource Badge.Soft.Alert.Background}"
             FontSize="{StaticResource FontSize.Badge}"
-            Foreground="White"
+            Foreground="{ThemeResource Badge.Soft.Alert.Foreground}"
             Text="EOL"
             ToolTipService.ToolTip="Out of support"
             Visibility="{Binding IsOutOfSupport, Converter={StaticResource BoolToVisibilityConverter}}" />
@@ -493,9 +494,9 @@
               ToolTipService.ToolTip="{Binding SecurityTooltip}"
               Visibility="{Binding UnpatchedNote, Converter={StaticResource NullToVisibilityConverter}}" />
             <controls:SingleBadge
-              Background="{ThemeResource Badge.Security.Value}"
+              Background="{ThemeResource Badge.Soft.Info.Background}"
               FontSize="{StaticResource FontSize.Badge}"
-              Foreground="White"
+              Foreground="{ThemeResource Badge.Soft.Info.Foreground}"
               Text="{Binding SecurityPatchNote}"
               ToolTipService.ToolTip="{Binding SecurityTooltip}"
               Visibility="{Binding SecurityPatchNote, Converter={StaticResource NullToVisibilityConverter}}" />

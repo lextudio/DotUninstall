@@ -98,6 +98,8 @@
             <SolidColorBrush x:Key="Badge.Soft.Alert.Foreground" Color="#A32D2D" />
             <SolidColorBrush x:Key="Badge.Soft.Neutral.Background" Color="#EDEFF2" />
             <SolidColorBrush x:Key="Badge.Soft.Neutral.Foreground" Color="#3B434B" />
+            <SolidColorBrush x:Key="Badge.Soft.Info.Background" Color="#E1F0FB" />
+            <SolidColorBrush x:Key="Badge.Soft.Info.Foreground" Color="#0B5A8C" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="Brush.Banner.Snapshot.Background" Color="#FFF2F2F2" />
@@ -156,6 +158,8 @@
             <SolidColorBrush x:Key="Badge.Soft.Alert.Foreground" Color="#A32D2D" />
             <SolidColorBrush x:Key="Badge.Soft.Neutral.Background" Color="#EDEFF2" />
             <SolidColorBrush x:Key="Badge.Soft.Neutral.Foreground" Color="#3B434B" />
+            <SolidColorBrush x:Key="Badge.Soft.Info.Background" Color="#E1F0FB" />
+            <SolidColorBrush x:Key="Badge.Soft.Info.Foreground" Color="#0B5A8C" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="Brush.Banner.Snapshot.Background" Color="#FF2A2A2A" />
@@ -216,6 +220,8 @@
             <SolidColorBrush x:Key="Badge.Soft.Alert.Foreground" Color="#F2B8B5" />
             <SolidColorBrush x:Key="Badge.Soft.Neutral.Background" Color="#343A42" />
             <SolidColorBrush x:Key="Badge.Soft.Neutral.Foreground" Color="#D9DEE4" />
+            <SolidColorBrush x:Key="Badge.Soft.Info.Background" Color="#1F3A52" />
+            <SolidColorBrush x:Key="Badge.Soft.Info.Foreground" Color="#A9D2F2" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
@@ -262,6 +268,8 @@
     <SolidColorBrush x:Key="Badge.Soft.Alert.Foreground" Color="#A32D2D" />
     <SolidColorBrush x:Key="Badge.Soft.Neutral.Background" Color="#EDEFF2" />
     <SolidColorBrush x:Key="Badge.Soft.Neutral.Foreground" Color="#3B434B" />
+    <SolidColorBrush x:Key="Badge.Soft.Info.Background" Color="#E1F0FB" />
+    <SolidColorBrush x:Key="Badge.Soft.Info.Foreground" Color="#0B5A8C" />
 
     <!-- Typography scale additions -->
     <x:Double x:Key="FontSize.ChannelTitle">20</x:Double>
