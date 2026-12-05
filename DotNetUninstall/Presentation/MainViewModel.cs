@@ -86,6 +86,52 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private bool isUsingCachedLive; // True when data served from on-disk cached JSON within TTL
 
+    [ObservableProperty]
+    private bool isSnapshotBannerDismissed;
+
+    [ObservableProperty]
+    private bool isCachedLiveBannerDismissed;
+
+    [ObservableProperty]
+    private bool isUpdateBannerDismissed;
+
+    public bool ShowSnapshotBanner => IsUsingSnapshot && !IsSnapshotBannerDismissed;
+
+    public bool ShowCachedLiveBanner => IsUsingCachedLive && !IsCachedLiveBannerDismissed;
+
+    public bool ShowUpdateBanner => HasUpdate && !IsUpdateBannerDismissed;
+
+    public string UpdateNotificationMessage
+        => string.IsNullOrWhiteSpace(UpdateMessage)
+            ? "A newer release is available."
+            : UpdateMessage;
+
+    public string ElevationWarningMessage
+    {
+        get
+        {
+            var user = string.IsNullOrWhiteSpace(OriginalUser) ? Environment.UserName : OriginalUser;
+            return $"Original user: {user}. Uninstalls may affect the entire system. Proceed with caution.";
+        }
+    }
+
+    public string ElevationOfferMessage
+        => "Some uninstall operations may require administrator rights. Relaunch with elevated privileges to uninstall all entries.";
+
+    public int ActiveBannerCount
+        => (ShowSnapshotBanner ? 1 : 0)
+        + (ShowCachedLiveBanner ? 1 : 0)
+        + (ShowUpdateBanner ? 1 : 0)
+        + (ShowElevationWarning ? 1 : 0)
+        + (ShowElevationOffer ? 1 : 0);
+
+    public bool HasActiveBanners => ActiveBannerCount > 0;
+
+    public string MessageCenterAutomationName
+        => HasActiveBanners
+            ? $"Messages and notifications, {ActiveBannerCount} active"
+            : "Messages and notifications";
+
     // User preference: metadata-enriched details are optional and off by default
     [ObservableProperty]
     private bool showDotNetMetadata;
@@ -202,6 +248,123 @@ public partial class MainViewModel : ObservableObject
         {
             metadataModeChangeGate.Release();
         }
+    }
+
+    partial void OnIsUsingSnapshotChanged(bool value)
+    {
+        if (!value)
+        {
+            IsSnapshotBannerDismissed = false;
+        }
+
+        OnPropertyChanged(nameof(ShowSnapshotBanner));
+        RaiseBannerNotificationStateChanged();
+    }
+
+    partial void OnIsUsingCachedLiveChanged(bool value)
+    {
+        if (!value)
+        {
+            IsCachedLiveBannerDismissed = false;
+        }
+
+        OnPropertyChanged(nameof(ShowCachedLiveBanner));
+        RaiseBannerNotificationStateChanged();
+    }
+
+    partial void OnHasUpdateChanged(bool value)
+    {
+        IsUpdateBannerDismissed = false;
+
+        OnPropertyChanged(nameof(ShowUpdateBanner));
+        OnPropertyChanged(nameof(UpdateNotificationMessage));
+        RaiseBannerNotificationStateChanged();
+    }
+
+    partial void OnShowElevationWarningChanged(bool value)
+    {
+        RaiseBannerNotificationStateChanged();
+    }
+
+    partial void OnShowElevationOfferChanged(bool value)
+    {
+        RaiseBannerNotificationStateChanged();
+    }
+
+    partial void OnIsSnapshotBannerDismissedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowSnapshotBanner));
+        RaiseBannerNotificationStateChanged();
+    }
+
+    partial void OnIsCachedLiveBannerDismissedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowCachedLiveBanner));
+        RaiseBannerNotificationStateChanged();
+    }
+
+    partial void OnIsUpdateBannerDismissedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowUpdateBanner));
+        RaiseBannerNotificationStateChanged();
+    }
+
+    partial void OnLatestReleaseTagChanged(string? value)
+    {
+        if (HasUpdate)
+        {
+            IsUpdateBannerDismissed = false;
+        }
+    }
+
+    partial void OnUpdateMessageChanged(string? value)
+    {
+        if (HasUpdate && !string.IsNullOrWhiteSpace(value))
+        {
+            IsUpdateBannerDismissed = false;
+        }
+
+        OnPropertyChanged(nameof(UpdateNotificationMessage));
+    }
+
+    partial void OnOriginalUserChanged(string? value)
+    {
+        OnPropertyChanged(nameof(ElevationWarningMessage));
+    }
+
+    [RelayCommand]
+    private void DismissSnapshotBanner()
+    {
+        IsSnapshotBannerDismissed = true;
+    }
+
+    [RelayCommand]
+    private void DismissCachedLiveBanner()
+    {
+        IsCachedLiveBannerDismissed = true;
+    }
+
+    [RelayCommand]
+    private void DismissUpdateBanner()
+    {
+        IsUpdateBannerDismissed = true;
+    }
+
+    [RelayCommand]
+    private void DismissAllBanners()
+    {
+        IsSnapshotBannerDismissed = true;
+        IsCachedLiveBannerDismissed = true;
+        IsUpdateBannerDismissed = true;
+        ShowElevationWarning = false;
+        ShowElevationOffer = false;
+    }
+
+    private void RaiseBannerNotificationStateChanged()
+    {
+        OnPropertyChanged(nameof(ActiveBannerCount));
+        OnPropertyChanged(nameof(HasActiveBanners));
+        OnPropertyChanged(nameof(MessageCenterAutomationName));
     }
 
     partial void OnThemeModeChanged(string value)

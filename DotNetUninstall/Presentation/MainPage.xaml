@@ -5,6 +5,7 @@
   xmlns:controls="using:DotNetUninstall.Presentation.Controls"
   xmlns:conv="using:DotNetUninstall.Presentation.Converters"
   xmlns:sys="using:System"
+  xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
   x:Name="RootPage"
   Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
   RequestedTheme="{Binding RequestedElementTheme}">
@@ -245,145 +246,133 @@
     </DataTemplate>
   </Page.Resources>
   <Grid RowDefinitions="Auto,*,Auto">
-    <StackPanel
+    <Grid
       Grid.Row="0"
-      Margin="0,4,0,4"
-      Spacing="4">
-      <!--  Snapshot / cache status banner  -->
-      <Border
-        Margin="8,8,8,0"
+      Margin="8,8,8,4">
+      <Button
+        x:Name="MessageCenterButton"
+        MinWidth="40"
+        MinHeight="40"
         Padding="8"
-        Background="{ThemeResource Brush.Banner.Snapshot.Background}"
-        BorderBrush="{ThemeResource Brush.Banner.Snapshot.Border}"
-        BorderThickness="1"
-        CornerRadius="6"
-        Visibility="{Binding IsUsingSnapshot, Converter={StaticResource BoolToVisibilityConverter}}">
-        <StackPanel
-          VerticalAlignment="Center"
-          Orientation="Horizontal"
-          Spacing="8">
-          <TextBlock
-            FontSize="12"
-            Foreground="{ThemeResource Brush.Banner.Snapshot.Foreground}"
-            Text="Using embedded metadata snapshot (offline)." />
-        </StackPanel>
-      </Border>
-      <Border
-        Margin="8,0,8,0"
-        Padding="8"
-        Background="{ThemeResource Brush.Banner.Cached.Background}"
-        BorderBrush="{ThemeResource Brush.Banner.Cached.Border}"
-        BorderThickness="1"
-        CornerRadius="6"
-        Visibility="{Binding IsUsingCachedLive, Converter={StaticResource BoolToVisibilityConverter}}">
-        <StackPanel
-          VerticalAlignment="Center"
-          Orientation="Horizontal"
-          Spacing="8">
-          <TextBlock
-            FontSize="12"
-            Foreground="{ThemeResource Brush.Banner.Cached.Foreground}"
-            Text="On cached live metadata." />
-        </StackPanel>
-      </Border>
-      <!--  Update available banner  -->
-      <Border
-        Margin="8,0,8,0"
-        Padding="12"
-        Background="{ThemeResource Brush.Banner.Update.Background}"
-        BorderBrush="{ThemeResource Brush.Banner.Update.Border}"
-        BorderThickness="1"
-        CornerRadius="6"
-        Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVisibilityConverter}}">
-        <StackPanel
-          VerticalAlignment="Center"
-          Orientation="Horizontal"
-          Spacing="12">
-          <TextBlock
-            MaxWidth="640"
-            FontSize="12"
-            Foreground="{ThemeResource Brush.Banner.Update.Foreground}"
-            TextWrapping="WrapWholeWords">
-            <Run Text="Update available: " />
-            <Run Text="{Binding UpdateMessage}" />
-          </TextBlock>
-          <Button
-            Padding="8,4"
-            Click="OnOpenReleasePage"
-            Style="{StaticResource BannerActionButtonStyle}"
-            Content="Open Release Page" />
-        </StackPanel>
-      </Border>
-      <!--  Elevation / sudo warning banner (macOS)  -->
-      <Border
-        Margin="8,0,8,0"
-        Padding="12"
-        Background="{ThemeResource Brush.Banner.Elevation.Background}"
-        BorderBrush="{ThemeResource Brush.Banner.Elevation.Border}"
-        BorderThickness="1"
-        CornerRadius="6"
-        Visibility="{Binding ShowElevationWarning, Converter={StaticResource BoolToVisibilityConverter}}">
-        <StackPanel
-          VerticalAlignment="Center"
-          Orientation="Horizontal"
-          Spacing="12">
-          <TextBlock
-            MaxWidth="640"
-            FontSize="12"
-            Foreground="{ThemeResource Brush.Banner.Elevation.Foreground}"
-            TextWrapping="WrapWholeWords">
-            <Run Text="Running with elevated privileges (root). " />
-            <Run Text="Original user: " />
-            <Run Text="{Binding OriginalUser}" />
-            <Run Text=". Uninstalls may affect the entire system. Proceed with caution." />
-          </TextBlock>
-          <Button
-            Padding="8,4"
+        HorizontalAlignment="Right"
+        VerticalAlignment="Top"
+        CornerRadius="20"
+        ToolTipService.ToolTip="Messages and notifications"
+        AutomationProperties.Name="{Binding MessageCenterAutomationName}">
+        <Grid
+          MinWidth="24"
+          MinHeight="24">
+          <SymbolIcon
+            HorizontalAlignment="Center"
             VerticalAlignment="Center"
-            Style="{StaticResource BannerSecondaryActionButtonStyle}"
-            Command="{Binding DismissElevationWarningCommand}"
-            Content="Dismiss" />
-        </StackPanel>
-      </Border>
-      <!--  Non-elevated offer banner (macOS)  -->
-      <Border
-        Margin="8,0,8,0"
-        Padding="12"
-        Background="{ThemeResource Brush.Banner.NonElevated.Background}"
-        BorderBrush="{ThemeResource Brush.Banner.NonElevated.Border}"
-        BorderThickness="1"
-        CornerRadius="6"
-        Visibility="{Binding ShowElevationOffer, Converter={StaticResource BoolToVisibilityConverter}}">
-        <StackPanel
-          VerticalAlignment="Center"
-          Orientation="Horizontal"
-          Spacing="12">
-          <TextBlock
-            MaxWidth="640"
-            FontSize="12"
-            Foreground="{ThemeResource Brush.Banner.NonElevated.Foreground}"
-            TextWrapping="WrapWholeWords">
-            <Run Text="Some uninstall operations may require administrator rights. " />
-            <Run Text="You can relaunch this app with elevated privileges." />
-          </TextBlock>
-          <StackPanel
-            VerticalAlignment="Center"
-            Orientation="Horizontal"
-            Spacing="8">
-            <Button
-              Padding="10,4"
-              Style="{StaticResource BannerActionButtonStyle}"
-              Command="{Binding ElevateCommand}"
-              Content="Relaunch as Administrator" />
-            <Button
-              Padding="8,4"
-              Style="{StaticResource BannerSecondaryActionButtonStyle}"
-              Command="{Binding DismissElevationOfferCommand}"
-              Content="Dismiss" />
-          </StackPanel>
-        </StackPanel>
-      </Border>
-    </StackPanel>
+            Margin="0,4,4,0"
+            Symbol="Message" />
+          <muxc:InfoBadge
+            HorizontalAlignment="Right"
+            VerticalAlignment="Top"
+            Value="{Binding ActiveBannerCount}"
+            Visibility="{Binding HasActiveBanners, Converter={StaticResource BoolToVisibilityConverter}}" />
+        </Grid>
+        <Button.Flyout>
+          <Flyout
+            Opening="OnMessageCenterFlyoutOpening"
+            Placement="BottomEdgeAlignedRight">
+            <Border
+              Padding="8">
+              <StackPanel Spacing="8">
+                <Grid
+                  ColumnDefinitions="*,Auto"
+                  ColumnSpacing="8">
+                  <TextBlock
+                    Grid.Column="0"
+                    FontSize="14"
+                    FontWeight="SemiBold"
+                    Text="Messages" />
+                  <Button
+                    Grid.Column="1"
+                    Padding="8,2"
+                    VerticalAlignment="Top"
+                    HorizontalAlignment="Right"
+                    Style="{StaticResource BannerSecondaryActionButtonStyle}"
+                    Command="{Binding DismissAllBannersCommand}"
+                    Content="Dismiss all"
+                    Visibility="{Binding HasActiveBanners, Converter={StaticResource BoolToVisibilityConverter}}" />
+                </Grid>
+                <TextBlock
+                  FontSize="12"
+                  Opacity="0.7"
+                  Text="No active messages."
+                  Visibility="{Binding HasActiveBanners, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
+                <ScrollViewer
+                  MaxHeight="420"
+                  HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+                  <StackPanel Spacing="8">
+                    <muxc:InfoBar
+                      IsOpen="True"
+                      Closing="OnInfoBarClosing"
+                      Visibility="{Binding ShowSnapshotBanner, Converter={StaticResource BoolToVisibilityConverter}}"
+                      IsClosable="True"
+                      CloseButtonCommand="{Binding DismissSnapshotBannerCommand}"
+                      Severity="Informational"
+                      Title="Offline Metadata"
+                      Message="Using embedded metadata snapshot (offline)." />
+                    <muxc:InfoBar
+                      IsOpen="True"
+                      Closing="OnInfoBarClosing"
+                      Visibility="{Binding ShowCachedLiveBanner, Converter={StaticResource BoolToVisibilityConverter}}"
+                      IsClosable="True"
+                      CloseButtonCommand="{Binding DismissCachedLiveBannerCommand}"
+                      Severity="Informational"
+                      Title="Cached Metadata"
+                      Message="Using cached live metadata." />
+                    <muxc:InfoBar
+                      IsOpen="True"
+                      Closing="OnInfoBarClosing"
+                      Visibility="{Binding ShowUpdateBanner, Converter={StaticResource BoolToVisibilityConverter}}"
+                      IsClosable="True"
+                      CloseButtonCommand="{Binding DismissUpdateBannerCommand}"
+                      Severity="Success"
+                      Title="Update Available"
+                      Message="{Binding UpdateNotificationMessage}">
+                      <muxc:InfoBar.ActionButton>
+                        <Button
+                          Click="OnOpenReleasePage"
+                          Content="Open Release Page" />
+                      </muxc:InfoBar.ActionButton>
+                    </muxc:InfoBar>
+                    <muxc:InfoBar
+                      IsOpen="True"
+                      Closing="OnInfoBarClosing"
+                      Visibility="{Binding ShowElevationWarning, Converter={StaticResource BoolToVisibilityConverter}}"
+                      IsClosable="True"
+                      CloseButtonCommand="{Binding DismissElevationWarningCommand}"
+                      Severity="Warning"
+                      Title="Running as Administrator"
+                      Message="{Binding ElevationWarningMessage}" />
+                    <muxc:InfoBar
+                      IsOpen="True"
+                      Closing="OnInfoBarClosing"
+                      Visibility="{Binding ShowElevationOffer, Converter={StaticResource BoolToVisibilityConverter}}"
+                      IsClosable="True"
+                      CloseButtonCommand="{Binding DismissElevationOfferCommand}"
+                      Severity="Informational"
+                      Title="Administrator Rights Recommended"
+                      Message="{Binding ElevationOfferMessage}">
+                      <muxc:InfoBar.ActionButton>
+                        <Button
+                          Command="{Binding ElevateCommand}"
+                          Content="Relaunch as Administrator" />
+                      </muxc:InfoBar.ActionButton>
+                    </muxc:InfoBar>
+                  </StackPanel>
+                </ScrollViewer>
+              </StackPanel>
+            </Border>
+          </Flyout>
+        </Button.Flyout>
+      </Button>
+    </Grid>
     <Pivot x:Name="MainPivot" Grid.Row="1">
       <PivotItem Header="Runtimes">
         <ScrollViewer>

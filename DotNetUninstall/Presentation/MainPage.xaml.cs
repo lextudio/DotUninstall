@@ -62,6 +62,42 @@ public sealed partial class MainPage : Page
         {
             ApplyRequestedTheme();
         }
+
+        if (e.PropertyName == nameof(MainViewModel.ShowElevationWarning) && _vm?.ShowElevationWarning == true)
+        {
+            RevealMessageCenterForWarning();
+        }
+    }
+
+    private bool _warningRevealed;
+
+    // The root-privilege warning used to be an always-visible banner. It now lives in the message
+    // center, so open the flyout once per session to keep the safety notice from going unnoticed.
+    private void RevealMessageCenterForWarning()
+    {
+        if (_warningRevealed) return;
+        _warningRevealed = true;
+
+        void Show()
+        {
+            try { MessageCenterButton.Flyout?.ShowAt(MessageCenterButton); }
+            catch { }
+        }
+
+        if (MessageCenterButton.IsLoaded)
+        {
+            DispatcherQueue.TryEnqueue(Show);
+        }
+        else
+        {
+            RoutedEventHandler? handler = null;
+            handler = (_, _) =>
+            {
+                MessageCenterButton.Loaded -= handler;
+                DispatcherQueue.TryEnqueue(Show);
+            };
+            MessageCenterButton.Loaded += handler;
+        }
     }
 
     private void ApplyRequestedTheme()
@@ -306,6 +342,38 @@ public sealed partial class MainPage : Page
             }
         }
         catch { }
+    }
+
+    // The InfoBars in the message center stay open permanently; their visibility is driven by the
+    // view model. Letting the control close itself would overwrite the IsOpen binding, so the close
+    // button is intercepted and routed to the dismiss command instead.
+    private void OnInfoBarClosing(InfoBar sender, InfoBarClosingEventArgs args)
+    {
+        args.Cancel = true;
+        var command = sender.CloseButtonCommand;
+        var parameter = sender.CloseButtonCommandParameter;
+        if (command is not null && command.CanExecute(parameter))
+        {
+            command.Execute(parameter);
+        }
+    }
+
+    private void OnMessageCenterFlyoutOpening(object sender, object e)
+    {
+        if (sender is Flyout flyout && flyout.Content is FrameworkElement contentRoot)
+        {
+            contentRoot.DataContext = _vm ?? DataContext;
+
+            // InfoBar text wraps based on available width from its parent container.
+            // Keep flyout responsive while preventing overly wide notification rows.
+            var availableWidth = this.ActualWidth;
+            if (availableWidth > 0)
+            {
+                var maxWidth = Math.Clamp(availableWidth - 24, 280, 420);
+                contentRoot.MinWidth = 280;
+                contentRoot.MaxWidth = maxWidth;
+            }
+        }
     }
 
 }
