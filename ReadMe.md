@@ -120,7 +120,7 @@ Strings are currently inline. Future enhancement: move UI labels and status mess
 - Theming toggle and high contrast improvements.
 - Optional confirmation dialog before uninstall.
 - Light telemetry (opt-in) for which commands are used (never collecting personal data).
-- Linux support.
+- Linux: experimental builds manage dotnetup installs only; listing package-manager installs read-only is not planned yet.
 
 ## Offline / Cached Metadata
 
