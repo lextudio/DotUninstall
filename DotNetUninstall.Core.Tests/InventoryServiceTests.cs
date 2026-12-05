@@ -61,6 +61,17 @@ public class InventoryServiceTests
     }
 
     [Test]
+    public void CanceledDiscovery_IsNotReportedAsABrokenSource()
+    {
+        var source = new FakeSource("dotnetup") { Items = { FakeSource.Entry("dotnetup", "9.0.100") } };
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        Assert.ThrowsAsync<OperationCanceledException>(
+            async () => await new InventoryService([source]).GetAsync(cts.Token));
+    }
+
+    [Test]
     public async Task SameVersionFromTwoSources_IsNotMerged()
     {
         var system = new FakeSource("system") { Items = { FakeSource.Entry("system", "8.0.400") } };

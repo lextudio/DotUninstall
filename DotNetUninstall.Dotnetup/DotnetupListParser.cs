@@ -135,13 +135,11 @@ public static class DotnetupListParser
         DotnetupSpec? spec,
         string executablePath)
     {
-        var removable = spec is not null && DotnetupSource.AllowRequirementRemoval;
+        var removable = spec is not null;
 
         var reason = spec is null
             ? "No single tracked requirement maps to this installation."
-            : DotnetupSource.AllowRequirementRemoval
-                ? null
-                : DotnetupSource.RemovalDisabledReason;
+            : null;
 
         return new DotnetInstallEntry(
             installation.Type,

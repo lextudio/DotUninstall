@@ -60,6 +60,10 @@ public sealed class InventoryService
             {
                 probe = await source.ProbeAsync(cancellationToken).ConfigureAwait(false);
             }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 diagnostics.Add(new SourceDiagnostic(source.Id, SourceAvailability.BrokenOrUntrusted, ex.Message));
@@ -90,6 +94,10 @@ public sealed class InventoryService
                         items.Add(item);
                     }
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch (Exception ex)
             {

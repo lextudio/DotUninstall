@@ -234,23 +234,6 @@ public class DotnetupSourceTests
     }
 
     [Test]
-    public async Task RemovalIsRefusedWhileDisabled()
-    {
-        var source = CreateSource(new FakeCliRunner(), createExecutable: false);
-        var entry = new DotnetInstallEntry("sdk", "sdk", "10.0.100", "arm64", true, null)
-        {
-            Source = "dotnetup",
-            RequirementTarget = new DotnetupRequirementTarget(
-                "/tmp/dotnetup", "sdk", "latest", null, "Explicit", "/tmp/root"),
-        };
-
-        var result = await source.UninstallAsync(entry);
-
-        Assert.That(result.Outcome, Is.EqualTo(OperationOutcome.Unavailable));
-        Assert.That(result.Message, Is.EqualTo(DotnetupSource.RemovalDisabledReason));
-    }
-
-    [Test]
     public async Task RemovalWithoutATargetIsRefused()
     {
         var source = CreateSource(new FakeCliRunner(), createExecutable: false);
@@ -276,7 +259,7 @@ public class DotnetupSourceTests
 
         Assert.That(arguments, Is.EqualTo(new[]
         {
-            "sdk", "uninstall", "10.0.1xx", "--source", "Explicit", "--install-path", "/tmp/root",
+            "sdk", "uninstall", "10.0.1xx", "--source", "Explicit", "--install-path", "/tmp/root", "--non-interactive",
         }));
         Assert.That(arguments, Does.Not.Contain("10.0.103"),
             "an installed version must never be substituted for the tracked specification");
@@ -292,7 +275,7 @@ public class DotnetupSourceTests
 
         Assert.That(arguments, Is.EqualTo(new[]
         {
-            "runtime", "uninstall", "aspnetcore@10.0", "--install-path", "/tmp/root",
+            "runtime", "uninstall", "aspnetcore@10.0", "--install-path", "/tmp/root", "--non-interactive",
         }));
         Assert.That(arguments, Does.Not.Contain("--source"),
             "a source filter is only added when the tool reported one");

@@ -306,7 +306,7 @@ public sealed partial class MainPage : Page
 
     private void Button_Loaded(object sender, RoutedEventArgs e)
     {
-        if (sender is Button b && OperatingSystem.IsMacOS() && _vm is not null)
+        if (sender is Button b && _vm is not null)
         {
             ApplyUninstallEnabled(b);
         }
@@ -421,7 +421,7 @@ public sealed partial class MainPage : Page
         if (sender is not Microsoft.UI.Xaml.Controls.Primitives.ToggleButton { IsChecked: true } details) return;
 
         DependencyObject? node = details;
-        while (node is not null && node is not Border { CornerRadius.TopLeft: 8 })
+        while (node is not null && node is not Border { Tag: "ChannelCard" })
         {
             node = VisualTreeHelper.GetParent(node);
         }

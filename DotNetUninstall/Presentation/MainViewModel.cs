@@ -1106,11 +1106,17 @@ public partial class MainViewModel : ObservableObject
             ErrorMessage = "Administrator rights are required to uninstall this entry. Relaunch as administrator first.";
             return;
         }
+        if (!entry.CanUninstall)
+        {
+            ErrorMessage = entry.Reason ?? "This entry cannot be uninstalled.";
+            return;
+        }
         ErrorMessage = null;
         StatusMessage = $"Uninstalling {entry.Type} {entry.Version}...";
         try
         {
-            if (string.IsNullOrWhiteSpace(entry.UninstallCommand)) { ErrorMessage = "Missing uninstall command."; return; }
+            // Installer-backed entries carry a command; requirement-backed (dotnetup) entries carry a target instead.
+            if (entry.RequirementTarget is null && string.IsNullOrWhiteSpace(entry.UninstallCommand)) { ErrorMessage = "Missing uninstall command."; StatusMessage = null; return; }
             // Explicit confirmation is mandatory; if no prompt can be shown, the operation is refused.
             if (!await ConfirmAsync($"Are you sure you want to uninstall {entry.Type} {entry.Version}?"))
             {

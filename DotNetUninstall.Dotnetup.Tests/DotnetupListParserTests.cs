@@ -120,12 +120,12 @@ public class DotnetupListParserTests
     }
 
     [Test]
-    public void RemovalIsDisabledWhileTheConfirmationFlowIsUnverified()
+    public void EntriesWithATrackedRequirementAreRemovable()
     {
         var result = DotnetupListParser.Parse(Captured, Executable);
 
-        Assert.That(result.Items.All(i => !i.CanUninstall), Is.True);
-        Assert.That(result.Items.All(i => i.Reason == DotnetupSource.RemovalDisabledReason), Is.True);
+        Assert.That(result.Items.Where(i => i.RequirementTarget is not null).All(i => i.CanUninstall && i.Reason is null), Is.True);
+        Assert.That(result.Items.Where(i => i.RequirementTarget is null).All(i => !i.CanUninstall), Is.True);
     }
 
     // ---- refusing to guess ---------------------------------------------------------------------

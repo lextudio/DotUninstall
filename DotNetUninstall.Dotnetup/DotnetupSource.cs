@@ -25,21 +25,6 @@ public sealed class DotnetupSource : IInstallationSource
     public const string InstallGuideUrl =
         "https://learn.microsoft.com/en-us/dotnet/core/tools/dotnetup/getting-started";
 
-    /// <summary>
-    /// Whether this build exposes removal of a tracked requirement.
-    /// </summary>
-    /// <remarks>
-    /// Kept off until the dedicated confirmation and re-verification flow lands, so that an
-    /// unverified destructive path is never reachable from the UI. Command construction is already
-    /// implemented and unit tested.
-    /// </remarks>
-    public static readonly bool AllowRequirementRemoval = false;
-
-    private const string RemovalNotEnabledReason = "Not removable in this build";
-
-    /// <summary>Reason shown when removal is disabled, so the UI can explain the disabled action.</summary>
-    public const string RemovalDisabledReason = RemovalNotEnabledReason;
-
     private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(30);
 
@@ -195,11 +180,6 @@ public sealed class DotnetupSource : IInstallationSource
                 "This entry does not carry a dotnetup requirement, so it cannot be removed."));
         }
 
-        if (!AllowRequirementRemoval)
-        {
-            return Task.FromResult(OperationResult.Unavailable(RemovalNotEnabledReason));
-        }
-
         if (_environmentOverrides is not null)
         {
             // Running the tool as root against another account's installation would create root-owned
@@ -253,7 +233,7 @@ public sealed class DotnetupSource : IInstallationSource
 
     /// <summary>
     /// Argument list for removing a requirement, e.g.
-    /// <c>sdk uninstall 10.0.1xx --source explicit --install-path &lt;root&gt;</c>.
+    /// <c>sdk uninstall 10.0.1xx --source Explicit --install-path &lt;root&gt; --non-interactive</c>.
     /// </summary>
     internal static IReadOnlyList<string> BuildRemovalArguments(DotnetupRequirementTarget target)
     {
@@ -273,6 +253,9 @@ public sealed class DotnetupSource : IInstallationSource
 
         arguments.Add("--install-path");
         arguments.Add(target.InstallPath);
+
+        // The app has already asked the user; the tool must never wait on a prompt of its own.
+        arguments.Add("--non-interactive");
 
         return arguments;
     }

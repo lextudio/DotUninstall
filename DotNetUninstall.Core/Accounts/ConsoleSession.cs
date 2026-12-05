@@ -41,8 +41,14 @@ public static class ConsoleSession
                 return null;
             }
 
+            // Wait first: ReadToEnd has no timeout and would hang with the process.
+            if (!process.WaitForExit(2000))
+            {
+                process.Kill();
+                return null;
+            }
+
             var output = process.StandardOutput.ReadToEnd().Trim();
-            process.WaitForExit(2000);
 
             return string.IsNullOrWhiteSpace(output) || output == "root" ? null : output;
         }
