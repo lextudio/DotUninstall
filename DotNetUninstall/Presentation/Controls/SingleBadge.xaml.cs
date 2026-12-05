@@ -1,50 +1,36 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 
 namespace DotNetUninstall.Presentation.Controls;
 
+/// <summary>
+/// A single-segment badge. Unlike <see cref="TwoPartBadge"/> there is no label/value split, so the
+/// text is exposed as a property and rendered by the control's own template.
+/// </summary>
 public sealed partial class SingleBadge : UserControl
 {
     public SingleBadge()
     {
         InitializeComponent();
-        Loaded += (_, _) => EnsureContent();
     }
 
-    private void EnsureContent()
-    {
-        if (Content == null && !string.IsNullOrEmpty(Text))
-        {
-            Content = new TextBlock
-            {
-                Text = Text,
-                FontSize = FontSize,
-                Foreground = Foreground,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-        }
-    }
-
+    /// <summary>Text shown inside the badge.</summary>
     public string? Text
     {
         get => (string?)GetValue(TextProperty);
         set => SetValue(TextProperty, value);
     }
-    public static readonly DependencyProperty TextProperty =
-        DependencyProperty.Register(nameof(Text), typeof(string), typeof(SingleBadge), new PropertyMetadata(null, OnTextChanged));
 
-    private static void OnTextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    public static readonly DependencyProperty TextProperty =
+        DependencyProperty.Register(nameof(Text), typeof(string), typeof(SingleBadge), new PropertyMetadata(null));
+
+    /// <summary>Upper bound for the text width before it is trimmed.</summary>
+    public double MaxTextWidth
     {
-        if (d is SingleBadge b && b.Content == null && e.NewValue is string s && !string.IsNullOrEmpty(s))
-        {
-            b.Content = new TextBlock
-            {
-                Text = s,
-                FontSize = b.FontSize,
-                Foreground = b.Foreground,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-        }
+        get => (double)GetValue(MaxTextWidthProperty);
+        set => SetValue(MaxTextWidthProperty, value);
     }
+
+    public static readonly DependencyProperty MaxTextWidthProperty =
+        DependencyProperty.Register(nameof(MaxTextWidth), typeof(double), typeof(SingleBadge), new PropertyMetadata(260d));
 }

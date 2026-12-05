@@ -29,125 +29,419 @@
       <Setter Property="Background" Value="{ThemeResource Brush.Banner.Action.Secondary.Background}" />
       <Setter Property="BorderBrush" Value="{ThemeResource Brush.Banner.Action.Secondary.Border}" />
     </Style>
+    <!--
+      Channel card. The header is one line and stays informative while folded: status dot, channel,
+      "type · support" text, then what needs attention (latest missing, unpatched, end of support)
+      and how many installs are inside. Rows below are one line each.
+    -->
     <DataTemplate x:Key="HeaderTemplate">
-      <StackPanel
-        Margin="8,0,8,12"
-        Padding="0"
-        CornerRadius="6">
-        <ToggleButton
-          x:Name="GroupToggle"
-          Padding="0"
-          HorizontalAlignment="Stretch"
-          Background="Transparent"
-          BorderThickness="0"
-          IsChecked="True">
+      <Border
+        Margin="8,0,8,10"
+        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+        BorderThickness="1"
+        CornerRadius="8">
+        <StackPanel>
+         <Grid>
+          <ToggleButton
+            x:Name="GroupToggle"
+            Padding="12,8"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Stretch"
+            Background="Transparent"
+            BorderThickness="0"
+            CornerRadius="8"
+            IsChecked="{Binding InitiallyExpanded, Mode=OneTime}"
+            ToolTipService.ToolTip="{Binding DetailTooltip}">
+            <!--
+              "Checked" only means expanded here, so it must not look selected: keep the header
+              background the same in every state except a faint hover wash.
+            -->
+            <ToggleButton.Resources>
+              <SolidColorBrush x:Key="ToggleButtonBackground" Color="Transparent" />
+              <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="{ThemeResource SubtleFillColorSecondary}" />
+              <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="{ThemeResource SubtleFillColorTertiary}" />
+              <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="Transparent" />
+              <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="{ThemeResource SubtleFillColorSecondary}" />
+              <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="{ThemeResource SubtleFillColorTertiary}" />
+              <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="{ThemeResource TextFillColorPrimary}" />
+              <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="{ThemeResource TextFillColorPrimary}" />
+              <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="{ThemeResource TextFillColorPrimary}" />
+              <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="Transparent" />
+              <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="Transparent" />
+              <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="Transparent" />
+            </ToggleButton.Resources>
+            <Grid
+              ColumnDefinitions="Auto,Auto,Auto,*"
+              ColumnSpacing="10">
+              <Grid
+                Grid.Column="0"
+                Width="16"
+                VerticalAlignment="Center">
+                <FontIcon
+                  FontSize="12"
+                  Glyph="&#xE70D;"
+                  Visibility="{Binding IsChecked, ElementName=GroupToggle, Converter={StaticResource BoolToVisibilityConverter}}" />
+                <FontIcon
+                  FontSize="12"
+                  Glyph="&#xE76C;"
+                  Visibility="{Binding IsChecked, ElementName=GroupToggle, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
+              </Grid>
+              <Grid
+                Grid.Column="1"
+                VerticalAlignment="Center">
+                <Ellipse
+                  Width="9"
+                  Height="9"
+                  Fill="{ThemeResource SystemFillColorCriticalBrush}"
+                  Visibility="{Binding LifecycleState, Converter={StaticResource StringEqualsToVisibilityConverter}, ConverterParameter=eol}" />
+                <Ellipse
+                  Width="9"
+                  Height="9"
+                  Fill="{ThemeResource SystemFillColorCautionBrush}"
+                  Visibility="{Binding LifecycleState, Converter={StaticResource StringEqualsToVisibilityConverter}, ConverterParameter=expiring}" />
+                <Ellipse
+                  Width="9"
+                  Height="9"
+                  Fill="{ThemeResource SystemFillColorSuccessBrush}"
+                  Visibility="{Binding LifecycleState, Converter={StaticResource StringEqualsToVisibilityConverter}, ConverterParameter=supported}" />
+              </Grid>
+              <StackPanel
+                Grid.Column="2"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="6">
+                <TextBlock
+                  FontSize="{StaticResource FontSize.ChannelTitle}"
+                  FontWeight="SemiBold"
+                  Text=".NET" />
+                <TextBlock
+                  FontSize="{StaticResource FontSize.ChannelTitle}"
+                  FontWeight="Bold"
+                  Text="{Binding Channel, Converter={StaticResource ChannelDisplayConverter}}" />
+              </StackPanel>
+              <TextBlock
+                Grid.Column="3"
+                VerticalAlignment="Center"
+                FontSize="12"
+                Opacity="0.65"
+                Text="{Binding StatusSummary}"
+                TextTrimming="CharacterEllipsis" />
+            </Grid>
+          </ToggleButton>
+          <!--
+            Right-hand side of the header sits on top of the toggle instead of inside it, so the
+            download and info links stay clickable and the rest of the header still toggles.
+          -->
           <StackPanel
+            Margin="0,0,12,0"
+            HorizontalAlignment="Right"
             VerticalAlignment="Center"
             Orientation="Horizontal"
             Spacing="8">
+            <controls:TwoPartBadge
+              InfoGlyphForeground="{ThemeResource Badge.Latest.Value}"
+              InfoTag="{Binding ChannelDownloadUrl}"
+              InfoToolTip="Download"
+              Label="Latest"
+              LabelBackground="{ThemeResource Badge.Latest.Label}"
+              ValueBackground="{ThemeResource Badge.Latest.Value}"
+              Visibility="{Binding ShowLatestRelevantMissingNormal, Converter={StaticResource BoolToVisibilityConverter}}"
+              Value="{Binding LatestRelevantVersion}" />
+            <controls:TwoPartBadge
+              InfoGlyphForeground="{StaticResource Brush.Security.Alert}"
+              InfoTag="{Binding ChannelDownloadUrl}"
+              InfoToolTip="Download"
+              Label="Latest"
+              LabelBackground="{StaticResource Brush.Security.Alert}"
+              ValueBackground="{StaticResource Brush.Security.Warning}"
+              Visibility="{Binding ShowLatestRelevantMissingSecurity, Converter={StaticResource BoolToVisibilityConverter}}"
+              Value="{Binding LatestRelevantVersion}" />
+            <controls:SingleBadge
+              Background="{ThemeResource Badge.Soft.Alert.Background}"
+              FontSize="{StaticResource FontSize.Badge}"
+              Foreground="{ThemeResource Badge.Soft.Alert.Foreground}"
+              Text="{Binding AttentionText}"
+              Visibility="{Binding AttentionText, Converter={StaticResource NullToVisibilityConverter}}" />
+            <!--
+              Switches this channel between the compact view and the full-information view: the
+              header gains its type, support and end-of-life badges (with their links) and every row
+              shows all of its tags. The icon says what a click does.
+            -->
+            <ToggleButton
+              x:Name="DetailsToggle"
+              Width="28"
+              Height="28"
+              Padding="0"
+              VerticalAlignment="Center"
+              AutomationProperties.Name="Show all details"
+              Background="Transparent"
+              BorderThickness="0"
+              Click="OnDetailsToggleClick"
+              ToolTipService.ToolTip="Show or hide all details">
+              <ToggleButton.Resources>
+                <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="Transparent" />
+                <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="{ThemeResource SubtleFillColorSecondary}" />
+                <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="{ThemeResource SubtleFillColorTertiary}" />
+                <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="{ThemeResource TextFillColorPrimary}" />
+                <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="{ThemeResource TextFillColorPrimary}" />
+                <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="{ThemeResource TextFillColorPrimary}" />
+                <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="Transparent" />
+                <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="Transparent" />
+                <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="Transparent" />
+              </ToggleButton.Resources>
+              <Grid>
+                <FontIcon
+                  FontSize="14"
+                  Glyph="&#xE740;"
+                  Visibility="{Binding IsChecked, ElementName=DetailsToggle, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
+                <FontIcon
+                  FontSize="14"
+                  Glyph="&#xE73F;"
+                  Visibility="{Binding IsChecked, ElementName=DetailsToggle, Converter={StaticResource BoolToVisibilityConverter}}" />
+              </Grid>
+            </ToggleButton>
             <TextBlock
-              FontSize="{StaticResource FontSize.ChannelTitle}"
-              FontWeight="SemiBold"
-              Text=".NET" />
-            <TextBlock
-              FontSize="{StaticResource FontSize.ChannelTitle}"
-              FontWeight="Bold"
-              Text="{Binding Channel, Converter={StaticResource ChannelDisplayConverter}}" />
+              VerticalAlignment="Center"
+              FontSize="12"
+              Opacity="0.65"
+              Text="{Binding InstalledCountText}" />
           </StackPanel>
-        </ToggleButton>
-        <Grid
-          Margin="0,4,4,0"
-          Background="Transparent"
-          Visibility="{Binding IsChecked, ElementName=GroupToggle, Converter={StaticResource BoolToVisibilityConverter}}">
-          <StackPanel>
-            <!--  Badge row (two-segment style: label | value)  -->
-            <StackPanel
-              Margin="0,6,0,4"
-              Orientation="Horizontal"
-              Spacing="8">
-              <!--  Release Type (e.g., LTS | 8)  -->
-              <controls:TwoPartBadge
-                InfoGlyphForeground="{ThemeResource Badge.Release.Label}"
-                InfoTag="{Binding ReleaseTypeInfoUrl}"
-                InfoToolTip="Learn more"
-                Label="Type"
-                LabelBackground="{ThemeResource Badge.Release.Label}"
-                ValueBackground="{ThemeResource Badge.Release.Value}"
-                Visibility="{Binding ReleaseType, Converter={StaticResource NullToVisibilityConverter}}"
-                Value="{Binding ReleaseType}" />
-              <!--  Support Phase (Phase | value)  -->
-              <controls:TwoPartBadge
-                InfoGlyphForeground="{ThemeResource Badge.Support.Value}"
-                InfoTag="{Binding SupportPhaseInfoUrl}"
-                InfoToolTip="Learn more"
-                Label="Support"
-                LabelBackground="{ThemeResource Badge.Support.Label}"
-                ValueBackground="{ThemeResource Badge.Support.Value}"
-                Visibility="{Binding SupportPhase, Converter={StaticResource NullToVisibilityConverter}}"
-                Value="{Binding SupportPhase}" />
-              <!--  EOL badge (EOL | date)  -->
-              <controls:TwoPartBadge
-                InfoGlyphForeground="{ThemeResource Badge.Eol.Value}"
-                InfoTag="{Binding EolInfoUrl}"
-                InfoToolTip="Learn more"
-                Label="EOL"
-                LabelBackground="{ThemeResource Badge.Eol.Label}"
-                ToolTipService.ToolTip="{Binding EolDisplay}"
-                ValueBackground="{ThemeResource Badge.Eol.Value}"
-                Visibility="{Binding EolDateValue, Converter={StaticResource NullToVisibilityConverter}}"
-                Value="{Binding EolDateValue}" />
-              <!--  MAUI EOL badge (MAUI EOL | date)  -->
-              <controls:TwoPartBadge
-                InfoGlyphForeground="{ThemeResource Badge.MauiEol.Value}"
-                InfoTag="{Binding MauiEolInfoUrl}"
-                InfoToolTip="Learn more"
-                Label="MAUI EOL"
-                LabelBackground="{ThemeResource Badge.MauiEol.Label}"
-                ToolTipService.ToolTip="MAUI End of life"
-                ValueBackground="{ThemeResource Badge.MauiEol.Value}"
-                Visibility="{Binding MauiEolDateValue, Converter={StaticResource NullToVisibilityConverter}}"
-                Value="{Binding MauiEolDateValue}" />
-              <!--  Latest missing (normal)  -->
-              <controls:TwoPartBadge
-                InfoGlyphForeground="{ThemeResource Badge.Latest.Value}"
-                InfoTag="{Binding ChannelDownloadUrl}"
-                InfoToolTip="Download"
-                Label="Latest"
-                LabelBackground="{ThemeResource Badge.Latest.Label}"
-                ValueBackground="{ThemeResource Badge.Latest.Value}"
-                Visibility="{Binding ShowLatestRelevantMissingNormal, Converter={StaticResource BoolToVisibilityConverter}}"
-                Value="{Binding LatestRelevantVersion}" />
-              <!--  Latest missing (security)  -->
-              <controls:TwoPartBadge
-                InfoGlyphForeground="{StaticResource Brush.Security.Alert}"
-                InfoTag="{Binding ChannelDownloadUrl}"
-                InfoToolTip="Download"
-                Label="Latest"
-                LabelBackground="{StaticResource Brush.Security.Alert}"
-                ValueBackground="{StaticResource Brush.Security.Warning}"
-                Visibility="{Binding ShowLatestRelevantMissingSecurity, Converter={StaticResource BoolToVisibilityConverter}}"
-                Value="{Binding LatestRelevantVersion}" />
-            </StackPanel>
+         </Grid>
+          <StackPanel Visibility="{Binding IsChecked, ElementName=GroupToggle, Converter={StaticResource BoolToVisibilityConverter}}">
+            <!--  Full-information view only: channel facts and their reference links.  -->
+            <Border
+              Padding="12,8"
+              BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+              BorderThickness="0,1,0,0"
+              Visibility="{Binding IsChecked, ElementName=DetailsToggle, Converter={StaticResource BoolToVisibilityConverter}}">
+              <StackPanel
+                Orientation="Horizontal"
+                Spacing="6">
+                <controls:KeyValueChip
+                  Label="Type"
+                  LinkUrl="{Binding ReleaseTypeInfoUrl}"
+                  Value="{Binding ReleaseType}"
+                  Visibility="{Binding ReleaseType, Converter={StaticResource NullToVisibilityConverter}}" />
+                <controls:KeyValueChip
+                  Label="Support"
+                  LinkUrl="{Binding SupportPhaseInfoUrl}"
+                  Value="{Binding SupportPhase}"
+                  Visibility="{Binding SupportPhase, Converter={StaticResource NullToVisibilityConverter}}" />
+                <controls:KeyValueChip
+                  Label="EOL"
+                  LinkUrl="{Binding EolInfoUrl}"
+                  ToolTipService.ToolTip="{Binding EolDisplay}"
+                  Value="{Binding EolDateValue}"
+                  Visibility="{Binding EolDateValue, Converter={StaticResource NullToVisibilityConverter}}" />
+                <controls:KeyValueChip
+                  Label="MAUI EOL"
+                  LinkToolTip="MAUI support policy"
+                  LinkUrl="{Binding MauiEolInfoUrl}"
+                  Value="{Binding MauiEolDateValue}"
+                  Visibility="{Binding MauiEolDateValue, Converter={StaticResource NullToVisibilityConverter}}" />
+              </StackPanel>
+            </Border>
             <ListView
+              BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+              BorderThickness="0,1,0,0"
               ItemTemplate="{StaticResource InstallEntryTemplate}"
               ItemsSource="{Binding Items}"
-              SelectionMode="None" />
+              SelectionMode="None"
+              Visibility="{Binding IsChecked, ElementName=DetailsToggle, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
+            <ListView
+              BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+              BorderThickness="0,1,0,0"
+              ItemTemplate="{StaticResource InstallEntryDetailTemplate}"
+              ItemsSource="{Binding Items}"
+              SelectionMode="None"
+              Visibility="{Binding IsChecked, ElementName=DetailsToggle, Converter={StaticResource BoolToVisibilityConverter}}" />
           </StackPanel>
-        </Grid>
-      </StackPanel>
+        </StackPanel>
+      </Border>
     </DataTemplate>
+    <!--
+      One line per install: source icon, version, release date, tags only for exceptions (not GA,
+      security patch, unpatched, end of support, not removable), then a quiet "type · arch" and the
+      icon-only uninstall button. Everything else lives in tooltips.
+    -->
     <DataTemplate x:Key="InstallEntryTemplate">
       <Grid
-        MinHeight="48"
-        Padding="4"
-        ColumnDefinitions="*,Auto"
-        ToolTipService.ToolTip="{Binding Reason}">
+        MinHeight="40"
+        Padding="2,2"
+        ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto"
+        ToolTipService.ToolTip="{Binding DisplayName}">
+        <Grid
+          Grid.Column="0"
+          Width="26"
+          Height="26"
+          Margin="4,2,10,2"
+          VerticalAlignment="Center"
+          AutomationProperties.Name="{Binding SourceLabel}"
+          ToolTipService.ToolTip="{Binding SourceBadgeTooltip}">
+          <Border
+            Background="{ThemeResource Badge.Installer.Background}"
+            CornerRadius="13"
+            Visibility="{Binding IsExternalSource, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+            <SymbolIcon
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              Foreground="White"
+              Symbol="Admin" />
+          </Border>
+          <Border
+            Background="{ThemeResource Badge.Source.Value}"
+            CornerRadius="13"
+            Visibility="{Binding IsExternalSource, Converter={StaticResource BoolToVisibilityConverter}}">
+            <SymbolIcon
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              Foreground="White"
+              Symbol="Contact" />
+          </Border>
+        </Grid>
+        <TextBlock
+          Grid.Column="1"
+          MinWidth="72"
+          VerticalAlignment="Center"
+          FontSize="{StaticResource FontSize.VersionPrimary}"
+          FontWeight="Bold"
+          Text="{Binding Version}" />
+        <!--  Release date; a link to the release notes whenever the metadata has them.  -->
+        <Grid
+          Grid.Column="2"
+          MinWidth="84"
+          VerticalAlignment="Center">
+          <HyperlinkButton
+            Padding="0"
+            VerticalAlignment="Center"
+            Click="OnOpenUrlFromTag"
+            Content="{Binding ReleaseDateValue}"
+            FontSize="12"
+            Tag="{Binding ReleaseNotesUrl}"
+            ToolTipService.ToolTip="Open release notes"
+            Visibility="{Binding HasReleaseNotes, Converter={StaticResource BoolToVisibilityConverter}}" />
+          <TextBlock
+            VerticalAlignment="Center"
+            FontSize="12"
+            Opacity="0.6"
+            Text="{Binding ReleaseDateValue}"
+            ToolTipService.ToolTip="Release date"
+            Visibility="{Binding HasReleaseNotes, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
+        </Grid>
         <StackPanel
+          Grid.Column="3"
+          VerticalAlignment="Center"
+          Orientation="Horizontal"
+          Spacing="6">
+          <controls:SingleBadge
+            Background="{ThemeResource Badge.Stage.Value}"
+            FontSize="{StaticResource FontSize.Badge}"
+            Foreground="White"
+            Text="{Binding StageNote}"
+            Visibility="{Binding StageNote, Converter={StaticResource NullToVisibilityConverter}}" />
+          <controls:SingleBadge
+            Background="{ThemeResource Badge.Security.Value}"
+            FontSize="{StaticResource FontSize.Badge}"
+            Foreground="White"
+            Text="{Binding SecurityPatchNote}"
+            ToolTipService.ToolTip="{Binding SecurityTooltip}"
+            Visibility="{Binding SecurityPatchNote, Converter={StaticResource NullToVisibilityConverter}}" />
+          <controls:SingleBadge
+            Background="{ThemeResource Badge.Soft.Alert.Background}"
+            FontSize="{StaticResource FontSize.Badge}"
+            Foreground="{ThemeResource Badge.Soft.Alert.Foreground}"
+            Text="{Binding UnpatchedNote}"
+            ToolTipService.ToolTip="{Binding SecurityTooltip}"
+            Visibility="{Binding UnpatchedNote, Converter={StaticResource NullToVisibilityConverter}}" />
+          <controls:SingleBadge
+            Background="{ThemeResource Badge.Eol.Value}"
+            FontSize="{StaticResource FontSize.Badge}"
+            Foreground="White"
+            Text="EOL"
+            ToolTipService.ToolTip="Out of support"
+            Visibility="{Binding IsOutOfSupport, Converter={StaticResource BoolToVisibilityConverter}}" />
+          <controls:SingleBadge
+            Background="{ThemeResource Badge.Soft.Neutral.Background}"
+            FontSize="{StaticResource FontSize.Badge}"
+            Foreground="{ThemeResource Badge.Soft.Neutral.Foreground}"
+            MaxTextWidth="240"
+            Text="{Binding Reason}"
+            Visibility="{Binding Reason, Converter={StaticResource NullToVisibilityConverter}}" />
+        </StackPanel>
+        <TextBlock
+          Grid.Column="4"
+          Margin="8,0"
+          VerticalAlignment="Center"
+          FontSize="12"
+          Opacity="0.6"
+          Text="{Binding KindSummary}" />
+        <!--
+          Icon-only to keep the row compact. The wording is in the tooltip and the automation name,
+          and Tag is how the code finds these buttons now that there is no "Uninstall" content text.
+        -->
+        <Button
+          Grid.Column="5"
+          Width="36"
+          Height="32"
+          Margin="4,2"
+          Padding="0"
+          VerticalAlignment="Center"
+          AutomationProperties.Name="Uninstall"
+          Command="{Binding ElementName=RootPage, Path=DataContext.UninstallCommand}"
+          CommandParameter="{Binding}"
+          IsEnabled="{Binding CanUninstall}"
+          Loaded="Button_Loaded"
+          Tag="UninstallButton"
+          ToolTipService.ToolTip="Uninstall">
+          <SymbolIcon Symbol="Delete" />
+        </Button>
+      </Grid>
+    </DataTemplate>
+    <!--
+      Full-information row: the version and product name on top, every tag below. This is the
+      compact row's expanded form, shown when a channel's details toggle is on.
+    -->
+    <DataTemplate x:Key="InstallEntryDetailTemplate">
+      <Grid
+        MinHeight="56"
+        Padding="2,4"
+        ColumnDefinitions="Auto,*,Auto"
+        ToolTipService.ToolTip="{Binding Reason}">
+        <Grid
+          Grid.Column="0"
+          Width="26"
+          Height="26"
+          Margin="4,2,10,2"
+          VerticalAlignment="Center"
+          AutomationProperties.Name="{Binding SourceLabel}"
+          ToolTipService.ToolTip="{Binding SourceBadgeTooltip}">
+          <Border
+            Background="{ThemeResource Badge.Installer.Background}"
+            CornerRadius="13"
+            Visibility="{Binding IsExternalSource, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+            <SymbolIcon
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              Foreground="White"
+              Symbol="Admin" />
+          </Border>
+          <Border
+            Background="{ThemeResource Badge.Source.Value}"
+            CornerRadius="13"
+            Visibility="{Binding IsExternalSource, Converter={StaticResource BoolToVisibilityConverter}}">
+            <SymbolIcon
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              Foreground="White"
+              Symbol="Contact" />
+          </Border>
+        </Grid>
+        <StackPanel
+          Grid.Column="1"
           Margin="4"
-          Orientation="Vertical"
+          VerticalAlignment="Center"
           Spacing="4">
           <StackPanel
-            VerticalAlignment="Center"
             Orientation="Horizontal"
             Spacing="6">
             <TextBlock
@@ -155,7 +449,7 @@
               FontWeight="Bold"
               Text="{Binding Version}" />
             <TextBlock
-              MaxWidth="360"
+              MaxWidth="420"
               VerticalAlignment="Center"
               FontSize="{StaticResource FontSize.Badge}"
               Opacity="0.65"
@@ -163,99 +457,112 @@
               TextTrimming="CharacterEllipsis" />
           </StackPanel>
           <StackPanel
-            VerticalAlignment="Center"
             Orientation="Horizontal"
             Spacing="6">
-            <!--  Release Date badge: Release|yyyy-MM-dd with notes link  -->
-            <controls:TwoPartBadge
-              InfoGlyphForeground="{ThemeResource Badge.ReleaseDate.Label}"
-              InfoTag="{Binding ReleaseNotesUrl}"
-              InfoToolTip="Open release notes"
+            <controls:KeyValueChip
               Label="Release"
-              LabelBackground="{ThemeResource Badge.ReleaseDate.Label}"
-              ToolTipService.ToolTip="View release notes"
-              ValueBackground="{ThemeResource Badge.ReleaseDate.Value}"
-              Visibility="{Binding ReleaseDate, Converter={StaticResource NullToVisibilityConverter}}"
-              Value="{Binding ReleaseDateValue}" />
-            <!--  Stage badge: Stage|GA or Stage|Preview N / Stage|RC N  -->
-            <controls:TwoPartBadge
+              LinkToolTip="Open release notes"
+              LinkUrl="{Binding ReleaseNotesUrl}"
+              Value="{Binding ReleaseDateValue}"
+              Visibility="{Binding ReleaseDate, Converter={StaticResource NullToVisibilityConverter}}" />
+            <controls:KeyValueChip
               Label="Stage"
-              LabelBackground="{ThemeResource Badge.Stage.Label}"
-              ToolTipService.ToolTip="Release stage"
-              ValueBackground="{ThemeResource Badge.Stage.Value}"
-              Visibility="{Binding StageDisplay, Converter={StaticResource NullToVisibilityConverter}}"
-              Value="{Binding StageDisplay}" />
-            <!--  Simplified secure status badge: Secure|Yes or Secure|No  -->
-            <controls:TwoPartBadge
+              Value="{Binding StageDisplay}"
+              Visibility="{Binding StageDisplay, Converter={StaticResource NullToVisibilityConverter}}" />
+            <controls:KeyValueChip
               Label="Secure"
-              LabelBackground="{ThemeResource Badge.Security.Label}"
               ToolTipService.ToolTip="{Binding SecurityTooltip}"
-              Visibility="{Binding ElementName=RootPage, Path=DataContext.IsMetadataEnabledInSession, Converter={StaticResource BoolToVisibilityConverter}}"
-              ValueBackground="{ThemeResource Badge.Security.Value}"
-              Value="{Binding SecurityStatus, Converter={StaticResource SecurityStateYesNoConverter}}" />
-            <!--  Out of support badge  -->
-            <controls:TwoPartBadge
-              Label="EOL"
-              LabelBackground="{ThemeResource Badge.Eol.Label}"
-              ToolTipService.ToolTip="Out of support"
-              ValueBackground="{ThemeResource Badge.Eol.Value}"
-              Visibility="{Binding IsOutOfSupport, Converter={StaticResource BoolToVisibilityConverter}}"
-              Value="Build" />
-            <!--  Architecture badge  -->
-            <controls:TwoPartBadge
+              Value="{Binding SecurityStatus, Converter={StaticResource SecurityStateYesNoConverter}}"
+              Visibility="{Binding ElementName=RootPage, Path=DataContext.IsMetadataEnabledInSession, Converter={StaticResource BoolToVisibilityConverter}}" />
+            <controls:KeyValueChip
               Label="Arch"
-              LabelBackground="{ThemeResource Badge.Arch.Label}"
-              ValueBackground="{ThemeResource Badge.Arch.Value}"
               Value="{Binding Architecture}" />
-            <!--  SubType badge  -->
-            <controls:TwoPartBadge
-              BadgeFontSize="11"
+            <controls:KeyValueChip
               Label="Type"
-              LabelBackground="{ThemeResource Badge.SubType.Label}"
-              ValueBackground="{ThemeResource Badge.SubType.Value}"
-              Visibility="{Binding SubType, Converter={StaticResource NullToVisibilityConverter}}"
-              Value="{Binding SubType}" />
-            <!--  Reason badge (single segment)  -->
-            <controls:SingleBadge Background="{ThemeResource Badge.Reason.Background}" Visibility="{Binding Reason, Converter={StaticResource NullToVisibilityConverter}}">
-              <TextBlock
-                MaxWidth="260"
-                VerticalAlignment="Center"
-                FontSize="{StaticResource FontSize.Badge}"
-                Foreground="White"
-                Text="{Binding Reason}"
-                TextTrimming="CharacterEllipsis" />
-            </controls:SingleBadge>
-            <!--  Removable badge  -->
-            <controls:TwoPartBadge
+              Value="{Binding SubType}"
+              Visibility="{Binding SubType, Converter={StaticResource NullToVisibilityConverter}}" />
+            <controls:KeyValueChip
               Label="State"
-              LabelBackground="{ThemeResource Badge.State.Label}"
-              ValueBackground="{ThemeResource Badge.State.Value}"
-              Visibility="{Binding CanUninstall, Converter={StaticResource BoolToVisibilityConverter}}"
-              Value="Removable" />
+              Value="Removable"
+              Visibility="{Binding CanUninstall, Converter={StaticResource BoolToVisibilityConverter}}" />
+            <controls:SingleBadge
+              Background="{ThemeResource Badge.Soft.Alert.Background}"
+              FontSize="{StaticResource FontSize.Badge}"
+              Foreground="{ThemeResource Badge.Soft.Alert.Foreground}"
+              Text="{Binding UnpatchedNote}"
+              ToolTipService.ToolTip="{Binding SecurityTooltip}"
+              Visibility="{Binding UnpatchedNote, Converter={StaticResource NullToVisibilityConverter}}" />
+            <controls:SingleBadge
+              Background="{ThemeResource Badge.Security.Value}"
+              FontSize="{StaticResource FontSize.Badge}"
+              Foreground="White"
+              Text="{Binding SecurityPatchNote}"
+              ToolTipService.ToolTip="{Binding SecurityTooltip}"
+              Visibility="{Binding SecurityPatchNote, Converter={StaticResource NullToVisibilityConverter}}" />
+            <controls:SingleBadge
+              Background="{ThemeResource Badge.Soft.Alert.Background}"
+              FontSize="{StaticResource FontSize.Badge}"
+              Foreground="{ThemeResource Badge.Soft.Alert.Foreground}"
+              Text="Out of support"
+              Visibility="{Binding IsOutOfSupport, Converter={StaticResource BoolToVisibilityConverter}}" />
+            <controls:SingleBadge
+              Background="{ThemeResource Badge.Soft.Neutral.Background}"
+              FontSize="{StaticResource FontSize.Badge}"
+              Foreground="{ThemeResource Badge.Soft.Neutral.Foreground}"
+              MaxTextWidth="260"
+              Text="{Binding Reason}"
+              Visibility="{Binding Reason, Converter={StaticResource NullToVisibilityConverter}}" />
           </StackPanel>
         </StackPanel>
         <Button
-          Grid.Column="1"
-          Margin="4"
+          Grid.Column="2"
+          Width="36"
+          Height="32"
+          Margin="4,2"
+          Padding="0"
+          VerticalAlignment="Center"
+          AutomationProperties.Name="Uninstall"
           Command="{Binding ElementName=RootPage, Path=DataContext.UninstallCommand}"
           CommandParameter="{Binding}"
-          Content="Uninstall"
           IsEnabled="{Binding CanUninstall}"
-          Loaded="Button_Loaded" />
+          Loaded="Button_Loaded"
+          Tag="UninstallButton"
+          ToolTipService.ToolTip="Uninstall">
+          <SymbolIcon Symbol="Delete" />
+        </Button>
       </Grid>
     </DataTemplate>
   </Page.Resources>
   <Grid RowDefinitions="Auto,*,Auto">
+    <!--
+      Title bar area. The window extends its content into the native title bar (see
+      MainPage.xaml.cs), so this row is both the drag region and the place for the title and the
+      message center. The title is centred on the whole window, which also keeps it clear of the
+      macOS window buttons at the left edge.
+    -->
     <Grid
+      x:Name="TitleBarArea"
       Grid.Row="0"
-      Margin="8,8,8,4">
+      Padding="8,4,8,4"
+      ColumnDefinitions="*,Auto">
+      <TextBlock
+        Grid.Column="0"
+        Grid.ColumnSpan="2"
+        HorizontalAlignment="Center"
+        VerticalAlignment="Center"
+        FontSize="13"
+        FontWeight="SemiBold"
+        IsHitTestVisible="False"
+        Opacity="0.8"
+        Text="DotUninstall" />
       <Button
         x:Name="MessageCenterButton"
+        Grid.Column="1"
         MinWidth="40"
         MinHeight="40"
         Padding="8"
         HorizontalAlignment="Right"
-        VerticalAlignment="Top"
+        VerticalAlignment="Center"
         CornerRadius="20"
         ToolTipService.ToolTip="Messages and notifications"
         AutomationProperties.Name="{Binding MessageCenterAutomationName}">
@@ -278,6 +585,7 @@
             Opening="OnMessageCenterFlyoutOpening"
             Placement="BottomEdgeAlignedRight">
             <Border
+              x:Name="MessageCenterFlyoutRoot"
               Padding="8">
               <StackPanel Spacing="8">
                 <Grid
@@ -303,70 +611,94 @@
                   Opacity="0.7"
                   Text="No active messages."
                   Visibility="{Binding HasActiveBanners, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
-                <ScrollViewer
-                  MaxHeight="420"
-                  HorizontalScrollBarVisibility="Disabled"
-                  VerticalScrollBarVisibility="Auto">
-                  <StackPanel Spacing="8">
-                    <muxc:InfoBar
-                      IsOpen="True"
-                      Closing="OnInfoBarClosing"
-                      Visibility="{Binding ShowSnapshotBanner, Converter={StaticResource BoolToVisibilityConverter}}"
-                      IsClosable="True"
-                      CloseButtonCommand="{Binding DismissSnapshotBannerCommand}"
-                      Severity="Informational"
-                      Title="Offline Metadata"
-                      Message="Using embedded metadata snapshot (offline)." />
-                    <muxc:InfoBar
-                      IsOpen="True"
-                      Closing="OnInfoBarClosing"
-                      Visibility="{Binding ShowCachedLiveBanner, Converter={StaticResource BoolToVisibilityConverter}}"
-                      IsClosable="True"
-                      CloseButtonCommand="{Binding DismissCachedLiveBannerCommand}"
-                      Severity="Informational"
-                      Title="Cached Metadata"
-                      Message="Using cached live metadata." />
-                    <muxc:InfoBar
-                      IsOpen="True"
-                      Closing="OnInfoBarClosing"
-                      Visibility="{Binding ShowUpdateBanner, Converter={StaticResource BoolToVisibilityConverter}}"
-                      IsClosable="True"
-                      CloseButtonCommand="{Binding DismissUpdateBannerCommand}"
-                      Severity="Success"
-                      Title="Update Available"
-                      Message="{Binding UpdateNotificationMessage}">
-                      <muxc:InfoBar.ActionButton>
-                        <Button
-                          Click="OnOpenReleasePage"
-                          Content="Open Release Page" />
-                      </muxc:InfoBar.ActionButton>
-                    </muxc:InfoBar>
-                    <muxc:InfoBar
-                      IsOpen="True"
-                      Closing="OnInfoBarClosing"
-                      Visibility="{Binding ShowElevationWarning, Converter={StaticResource BoolToVisibilityConverter}}"
-                      IsClosable="True"
-                      CloseButtonCommand="{Binding DismissElevationWarningCommand}"
-                      Severity="Warning"
-                      Title="Running as Administrator"
-                      Message="{Binding ElevationWarningMessage}" />
-                    <muxc:InfoBar
-                      IsOpen="True"
-                      Closing="OnInfoBarClosing"
-                      Visibility="{Binding ShowElevationOffer, Converter={StaticResource BoolToVisibilityConverter}}"
-                      IsClosable="True"
-                      CloseButtonCommand="{Binding DismissElevationOfferCommand}"
-                      Severity="Informational"
-                      Title="Administrator Rights Recommended"
-                      Message="{Binding ElevationOfferMessage}">
-                      <muxc:InfoBar.ActionButton>
-                        <Button
-                          Command="{Binding ElevateCommand}"
-                          Content="Relaunch as Administrator" />
-                      </muxc:InfoBar.ActionButton>
-                    </muxc:InfoBar>
-                  </StackPanel>
-                </ScrollViewer>
+                <muxc:InfoBar
+                  IsOpen="True"
+                  Closing="OnInfoBarClosing"
+                  Visibility="{Binding ShowSnapshotBanner, Converter={StaticResource BoolToVisibilityConverter}}"
+                  IsClosable="True"
+                  CloseButtonCommand="{Binding DismissSnapshotBannerCommand}"
+                  Severity="Informational"
+                  Title="Offline Metadata">
+                  <TextBlock
+                    Text="Using embedded metadata snapshot (offline)."
+                    TextWrapping="WrapWholeWords" />
+                </muxc:InfoBar>
+                <muxc:InfoBar
+                  IsOpen="True"
+                  Closing="OnInfoBarClosing"
+                  Visibility="{Binding ShowCachedLiveBanner, Converter={StaticResource BoolToVisibilityConverter}}"
+                  IsClosable="True"
+                  CloseButtonCommand="{Binding DismissCachedLiveBannerCommand}"
+                  Severity="Informational"
+                  Title="Cached Metadata">
+                  <TextBlock
+                    Text="Using cached live metadata."
+                    TextWrapping="WrapWholeWords" />
+                </muxc:InfoBar>
+                <muxc:InfoBar
+                  IsOpen="True"
+                  Closing="OnInfoBarClosing"
+                  Visibility="{Binding ShowUpdateBanner, Converter={StaticResource BoolToVisibilityConverter}}"
+                  IsClosable="True"
+                  CloseButtonCommand="{Binding DismissUpdateBannerCommand}"
+                  Severity="Success"
+                  Title="Update Available">
+                  <TextBlock
+                    Text="{Binding UpdateNotificationMessage}"
+                    TextWrapping="WrapWholeWords" />
+                  <muxc:InfoBar.ActionButton>
+                    <Button
+                      Click="OnOpenReleasePage"
+                      Content="Open Release Page" />
+                  </muxc:InfoBar.ActionButton>
+                </muxc:InfoBar>
+                <muxc:InfoBar
+                  IsOpen="True"
+                  Closing="OnInfoBarClosing"
+                  Visibility="{Binding ShowElevationWarning, Converter={StaticResource BoolToVisibilityConverter}}"
+                  IsClosable="True"
+                  CloseButtonCommand="{Binding DismissElevationWarningCommand}"
+                  Severity="Warning"
+                  Title="Running as Administrator">
+                  <TextBlock
+                    Text="{Binding ElevationWarningMessage}"
+                    TextWrapping="WrapWholeWords" />
+                </muxc:InfoBar>
+                <muxc:InfoBar
+                  IsOpen="True"
+                  Closing="OnInfoBarClosing"
+                  Visibility="{Binding ShowElevationOfferBanner, Converter={StaticResource BoolToVisibilityConverter}}"
+                  IsClosable="True"
+                  CloseButtonCommand="{Binding DismissElevationOfferCommand}"
+                  Severity="Informational"
+                  Title="Administrator Rights Recommended">
+                  <TextBlock
+                    Text="{Binding ElevationOfferMessage}"
+                    TextWrapping="WrapWholeWords" />
+                  <muxc:InfoBar.ActionButton>
+                    <Button
+                      Command="{Binding ElevateCommand}"
+                      Content="Relaunch as Administrator" />
+                  </muxc:InfoBar.ActionButton>
+                </muxc:InfoBar>
+                <muxc:InfoBar
+                  IsOpen="True"
+                  Closing="OnInfoBarClosing"
+                  Visibility="{Binding ShowDotnetupBanner, Converter={StaticResource BoolToVisibilityConverter}}"
+                  IsClosable="True"
+                  CloseButtonCommand="{Binding DismissDotnetupBannerCommand}"
+                  Severity="Informational"
+                  Title="dotnetup not available">
+                  <TextBlock
+                    Text="{Binding DotnetupStatusMessage}"
+                    TextWrapping="WrapWholeWords" />
+                  <muxc:InfoBar.ActionButton>
+                    <Button
+                      Click="OnOpenDotnetupInstallGuide"
+                      Content="How to install dotnetup"
+                      ToolTipService.ToolTip="{Binding DotnetupMissingHint}" />
+                  </muxc:InfoBar.ActionButton>
+                </muxc:InfoBar>
               </StackPanel>
             </Border>
           </Flyout>
@@ -374,7 +706,9 @@
       </Button>
     </Grid>
     <Pivot x:Name="MainPivot" Grid.Row="1">
-      <PivotItem Header="Runtimes">
+      <PivotItem
+        x:Name="RuntimesTab"
+        Header="Runtimes">
         <ScrollViewer>
           <StackPanel>
             <TextBlock
@@ -385,7 +719,9 @@
           </StackPanel>
         </ScrollViewer>
       </PivotItem>
-      <PivotItem Header="SDKs">
+      <PivotItem
+        x:Name="SdksTab"
+        Header="SDKs">
         <ScrollViewer>
           <StackPanel>
             <TextBlock
@@ -396,7 +732,9 @@
           </StackPanel>
         </ScrollViewer>
       </PivotItem>
-      <PivotItem Header="Settings">
+      <PivotItem
+        x:Name="SettingsTab"
+        Header="Settings">
         <ScrollViewer>
           <StackPanel Padding="12" Spacing="16">
             <TextBlock

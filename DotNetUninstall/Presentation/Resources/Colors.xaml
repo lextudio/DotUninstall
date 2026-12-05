@@ -88,6 +88,16 @@
             <SolidColorBrush x:Key="Badge.State.Label" Color="#0F4C37" />
             <SolidColorBrush x:Key="Badge.State.Value" Color="#177554" />
             <SolidColorBrush x:Key="Badge.Reason.Background" Color="#4E5963" />
+            <!--
+              External-source accent (dotnetup). Teal is deliberately outside every status palette
+              above, so the outline reads as "different origin" rather than "warning" or "error".
+            -->
+            <SolidColorBrush x:Key="Badge.Source.Value" Color="#0F7E89" />
+            <SolidColorBrush x:Key="Badge.Installer.Background" Color="#5B6BA8" />
+            <SolidColorBrush x:Key="Badge.Soft.Alert.Background" Color="#FBE3E3" />
+            <SolidColorBrush x:Key="Badge.Soft.Alert.Foreground" Color="#A32D2D" />
+            <SolidColorBrush x:Key="Badge.Soft.Neutral.Background" Color="#EDEFF2" />
+            <SolidColorBrush x:Key="Badge.Soft.Neutral.Foreground" Color="#3B434B" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="Brush.Banner.Snapshot.Background" Color="#FFF2F2F2" />
@@ -140,6 +150,12 @@
             <SolidColorBrush x:Key="Badge.State.Label" Color="#0F4C37" />
             <SolidColorBrush x:Key="Badge.State.Value" Color="#177554" />
             <SolidColorBrush x:Key="Badge.Reason.Background" Color="#4E5963" />
+            <SolidColorBrush x:Key="Badge.Source.Value" Color="#0F7E89" />
+            <SolidColorBrush x:Key="Badge.Installer.Background" Color="#5B6BA8" />
+            <SolidColorBrush x:Key="Badge.Soft.Alert.Background" Color="#FBE3E3" />
+            <SolidColorBrush x:Key="Badge.Soft.Alert.Foreground" Color="#A32D2D" />
+            <SolidColorBrush x:Key="Badge.Soft.Neutral.Background" Color="#EDEFF2" />
+            <SolidColorBrush x:Key="Badge.Soft.Neutral.Foreground" Color="#3B434B" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="Brush.Banner.Snapshot.Background" Color="#FF2A2A2A" />
@@ -193,6 +209,13 @@
             <SolidColorBrush x:Key="Badge.State.Label" Color="#FF227458" />
             <SolidColorBrush x:Key="Badge.State.Value" Color="#FF2D9C75" />
             <SolidColorBrush x:Key="Badge.Reason.Background" Color="#FF5D6874" />
+            <!-- External-source accent; kept dark enough for white badge text on dark surfaces. -->
+            <SolidColorBrush x:Key="Badge.Source.Value" Color="#23808A" />
+            <SolidColorBrush x:Key="Badge.Installer.Background" Color="#5A68A6" />
+            <SolidColorBrush x:Key="Badge.Soft.Alert.Background" Color="#4A2A2D" />
+            <SolidColorBrush x:Key="Badge.Soft.Alert.Foreground" Color="#F2B8B5" />
+            <SolidColorBrush x:Key="Badge.Soft.Neutral.Background" Color="#343A42" />
+            <SolidColorBrush x:Key="Badge.Soft.Neutral.Foreground" Color="#D9DEE4" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
@@ -232,6 +255,13 @@
     <SolidColorBrush x:Key="Badge.State.Value" Color="#177554" />
     <!-- Reason background -->
     <SolidColorBrush x:Key="Badge.Reason.Background" Color="#4E5963" />
+    <!-- External source (dotnetup) -->
+    <SolidColorBrush x:Key="Badge.Source.Value" Color="#0F7E89" />
+    <SolidColorBrush x:Key="Badge.Installer.Background" Color="#5B6BA8" />
+    <SolidColorBrush x:Key="Badge.Soft.Alert.Background" Color="#FBE3E3" />
+    <SolidColorBrush x:Key="Badge.Soft.Alert.Foreground" Color="#A32D2D" />
+    <SolidColorBrush x:Key="Badge.Soft.Neutral.Background" Color="#EDEFF2" />
+    <SolidColorBrush x:Key="Badge.Soft.Neutral.Foreground" Color="#3B434B" />
 
     <!-- Typography scale additions -->
     <x:Double x:Key="FontSize.ChannelTitle">20</x:Double>

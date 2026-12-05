@@ -126,6 +126,50 @@ public sealed class ChannelGroup
         }
     }
 
+    /// <summary>"LTS · supported until 2028-11-14" style line for the collapsed-friendly header.</summary>
+    public string StatusSummary
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(ReleaseType)) parts.Add(ReleaseType.ToUpperInvariant());
+            if (EolDate.HasValue)
+            {
+                parts.Add(IsEol ? $"ended {EolDate:yyyy-MM-dd}" : $"supported until {EolDate:yyyy-MM-dd}");
+            }
+            else if (!string.IsNullOrWhiteSpace(SupportPhase))
+            {
+                parts.Add(SupportPhase);
+            }
+            return string.Join(" · ", parts);
+        }
+    }
+
+    public string InstalledCountText => $"{Items.Count} installed";
+
+    public int UnpatchedCount => Items.Count(i => i.UnpatchedNote is not null);
+
+    /// <summary>What needs attention in this channel, shown even while it is collapsed; null if nothing.</summary>
+    public string? AttentionText
+        => IsEol ? "end of support" : UnpatchedCount > 0 ? $"{UnpatchedCount} unpatched" : null;
+
+    /// <summary>Channels with something to act on open by default; the rest start folded.</summary>
+    public bool InitiallyExpanded => IsEol || UnpatchedCount > 0 || ShowLatestRelevantMissingSecurity;
+
+    /// <summary>Everything the compact header no longer spells out, for the header's tooltip.</summary>
+    public string DetailTooltip
+    {
+        get
+        {
+            var lines = new List<string>();
+            if (!string.IsNullOrWhiteSpace(ReleaseType)) lines.Add($"Release type: {ReleaseType.ToUpperInvariant()}");
+            if (!string.IsNullOrWhiteSpace(SupportPhase)) lines.Add($"Support phase: {SupportPhase}");
+            if (EolDisplay is not null) lines.Add(EolDisplay);
+            if (MauiEolDate.HasValue) lines.Add($"MAUI end of life {MauiEolDate:yyyy-MM-dd}");
+            return string.Join('\n', lines);
+        }
+    }
+
     private string ComputeLifecycleState()
     {
         var today = DateTime.UtcNow.Date;

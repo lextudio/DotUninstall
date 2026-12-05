@@ -1,0 +1,45 @@
+<UserControl
+  x:Class="DotNetUninstall.Presentation.Controls.KeyValueChip"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!--
+    Quiet "label value" chip for the full-information view: a soft neutral fill, the label muted and
+    the value normal, and, when there is a reference link, a small open-link icon at the end. It
+    replaces the saturated two-part badges so both views share one visual language.
+  -->
+  <Border
+    Padding="7,2"
+    MinHeight="22"
+    VerticalAlignment="Center"
+    Background="{ThemeResource Badge.Soft.Neutral.Background}"
+    CornerRadius="4">
+    <StackPanel
+      VerticalAlignment="Center"
+      Orientation="Horizontal"
+      Spacing="5">
+      <TextBlock
+        VerticalAlignment="Center"
+        FontSize="11"
+        Foreground="{ThemeResource Badge.Soft.Neutral.Foreground}"
+        Opacity="0.7"
+        Text="{x:Bind Label, Mode=OneWay}" />
+      <TextBlock
+        VerticalAlignment="Center"
+        FontSize="12"
+        Foreground="{ThemeResource Badge.Soft.Neutral.Foreground}"
+        Text="{x:Bind Value, Mode=OneWay}" />
+      <HyperlinkButton
+        x:Name="LinkButton"
+        Width="16"
+        Height="16"
+        Padding="0"
+        VerticalAlignment="Center"
+        Click="OnLinkClick"
+        Visibility="Collapsed">
+        <FontIcon
+          FontSize="10"
+          Glyph="&#xE8A7;" />
+      </HyperlinkButton>
+    </StackPanel>
+  </Border>
+</UserControl>

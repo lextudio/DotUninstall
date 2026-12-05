@@ -7,11 +7,25 @@
   mc:Ignorable="d"
   d:DesignHeight="24"
   d:DesignWidth="120">
-  <Border x:Name="RootBorder" Padding="5,2" MinHeight="20" Background="{x:Bind Background, Mode=OneWay}" CornerRadius="4" VerticalAlignment="Center">
-    <ContentPresenter
-      x:Name="ContentHost"
-      Content="{x:Bind Content, Mode=OneWay}"
+  <!--
+    Renders its own TextBlock from the Text property. It deliberately does not use a
+    ContentPresenter bound to Content: a consumer that sets a child element already assigns
+    Content, so the presenter would be handed an element that already has a parent and would
+    render nothing. TwoPartBadge follows the same property-driven approach.
+  -->
+  <Border
+    x:Name="RootBorder"
+    Padding="5,2"
+    MinHeight="20"
+    VerticalAlignment="Center"
+    Background="{x:Bind Background, Mode=OneWay}"
+    CornerRadius="4">
+    <TextBlock
+      MaxWidth="{x:Bind MaxTextWidth, Mode=OneWay}"
       VerticalAlignment="Center"
-      HorizontalAlignment="Stretch" />
+      FontSize="{x:Bind FontSize, Mode=OneWay}"
+      Foreground="{x:Bind Foreground, Mode=OneWay}"
+      Text="{x:Bind Text, Mode=OneWay}"
+      TextTrimming="CharacterEllipsis" />
   </Border>
 </UserControl>

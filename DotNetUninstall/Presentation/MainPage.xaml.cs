@@ -69,6 +69,24 @@ public sealed partial class MainPage : Page
         }
     }
 
+    // Fuses the page with the native title bar: the window content extends under it and the top
+    // row of the page becomes the drag region. The title is centred, so it stays clear of the macOS
+    // traffic-light buttons at the left edge.
+    private void ExtendIntoTitleBar()
+    {
+        try
+        {
+            if (App.CurrentMainWindow is not { } window) return;
+
+            window.ExtendsContentIntoTitleBar = true;
+            window.SetTitleBar(TitleBarArea);
+        }
+        catch
+        {
+            // Title bar integration is cosmetic; the app works with the default title bar.
+        }
+    }
+
     private bool _warningRevealed;
 
     // The root-privilege warning used to be an always-visible banner. It now lives in the message
@@ -127,6 +145,7 @@ public sealed partial class MainPage : Page
 
     private void MainPage_Loaded(object sender, RoutedEventArgs e)
     {
+        ExtendIntoTitleBar();
         if (_vm?.RequestedElementTheme == ElementTheme.Default && OperatingSystem.IsMacOS())
         {
             StartMacSystemThemeSync();
@@ -253,10 +272,10 @@ public sealed partial class MainPage : Page
     {
         if (!OperatingSystem.IsMacOS()) return; // Only enforce on macOS
         var root = this; // search visual tree for buttons
-        DisableUninstallButtons(!_vm?.CanPerformUninstalls ?? false);
+        RefreshUninstallButtons();
     }
 
-    private void DisableUninstallButtons(bool disable)
+    private void RefreshUninstallButtons()
     {
         // Traverse visual tree when loaded; for simplicity, walk logical children of Pivot
         if (MainPivot == null) return;
@@ -264,23 +283,23 @@ public sealed partial class MainPage : Page
         {
             if (item is PivotItem pi && pi.Content is FrameworkElement fe)
             {
-                DisableInChildren(fe, disable);
+                RefreshInChildren(fe);
             }
         }
     }
 
-    private void DisableInChildren(FrameworkElement fe, bool disable)
+    private void RefreshInChildren(FrameworkElement fe)
     {
-        if (fe is Button btn && (btn.Content as string) == "Uninstall")
+        if (fe is Button btn && (btn.Tag as string) == "UninstallButton")
         {
-            btn.IsEnabled = !disable && btn.IsEnabled; // keep existing false if already false
+            ApplyUninstallEnabled(btn);
         }
         int count = VisualTreeHelper.GetChildrenCount(fe);
         for (int i = 0; i < count; i++)
         {
             if (VisualTreeHelper.GetChild(fe, i) is FrameworkElement child)
             {
-                DisableInChildren(child, disable);
+                RefreshInChildren(child);
             }
         }
     }
@@ -289,10 +308,20 @@ public sealed partial class MainPage : Page
     {
         if (sender is Button b && OperatingSystem.IsMacOS() && _vm is not null)
         {
-            if (!_vm.CanPerformUninstalls)
-            {
-                b.IsEnabled = false;
-            }
+            ApplyUninstallEnabled(b);
+        }
+    }
+
+    // Decided per entry: a dotnetup row never needs elevation, a platform row does on macOS. Unlike
+    // the old "disable only" logic this can also re-enable a button once the app is elevated.
+    private void ApplyUninstallEnabled(Button button)
+    {
+        if (_vm is not null && button.DataContext is DotnetInstallEntry entry)
+        {
+            button.IsEnabled = _vm.CanUninstallEntry(entry);
+            // With no icon text on the button, the tooltip is the label: the elevation hint when that is
+            // what blocks it, otherwise the plain action.
+            ToolTipService.SetToolTip(button, _vm.UninstallElevationHint(entry) ?? $"Uninstall {entry.Version}");
         }
     }
 
@@ -305,6 +334,34 @@ public sealed partial class MainPage : Page
                 ? "https://github.com/lextudio/DotUninstall/releases/latest"
                 : $"https://github.com/lextudio/DotUninstall/releases/tag/{tag}";
             // Cross-platform open
+            if (OperatingSystem.IsWindows())
+            {
+                Process.Start(new ProcessStartInfo("cmd", $"/c start {url}") { CreateNoWindow = true });
+            }
+            else if (OperatingSystem.IsMacOS())
+            {
+                Process.Start("open", url);
+            }
+            else if (OperatingSystem.IsLinux())
+            {
+                Process.Start("xdg-open", url);
+            }
+        }
+        catch { }
+    }
+
+    /// <summary>
+    /// Opens Microsoft's dotnetup installation instructions in the user's browser.
+    /// </summary>
+    /// <remarks>
+    /// Deliberately a link and not an automatic download: fetching and running an install script on
+    /// the user's behalf would require consent, provenance checks and signature validation first.
+    /// </remarks>
+    private void OnOpenDotnetupInstallGuide(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var url = DotNetUninstall.Dotnetup.DotnetupSource.InstallGuideUrl;
             if (OperatingSystem.IsWindows())
             {
                 Process.Start(new ProcessStartInfo("cmd", $"/c start {url}") { CreateNoWindow = true });
@@ -355,6 +412,50 @@ public sealed partial class MainPage : Page
         if (command is not null && command.CanExecute(parameter))
         {
             command.Execute(parameter);
+        }
+    }
+
+    // Turning details on inside a folded channel would show nothing, so open the channel as well.
+    private void OnDetailsToggleClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Microsoft.UI.Xaml.Controls.Primitives.ToggleButton { IsChecked: true } details) return;
+
+        DependencyObject? node = details;
+        while (node is not null && node is not Border { CornerRadius.TopLeft: 8 })
+        {
+            node = VisualTreeHelper.GetParent(node);
+        }
+
+        if (node is not null && FindGroupToggle(node) is { } groupToggle)
+        {
+            groupToggle.IsChecked = true;
+        }
+    }
+
+    private static Microsoft.UI.Xaml.Controls.Primitives.ToggleButton? FindGroupToggle(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is Microsoft.UI.Xaml.Controls.Primitives.ToggleButton { Name: "GroupToggle" } toggle) return toggle;
+            if (FindGroupToggle(child) is { } found) return found;
+        }
+        return null;
+    }
+
+    // Opens the URL carried in a button's Tag (release notes link on a version row).
+    private async void OnOpenUrlFromTag(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (sender is FrameworkElement { Tag: string url } && Uri.TryCreate(url, UriKind.Absolute, out var uri))
+            {
+                await Windows.System.Launcher.LaunchUriAsync(uri);
+            }
+        }
+        catch
+        {
+            // Opening a link is best effort.
         }
     }
 
