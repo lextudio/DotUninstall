@@ -1,5 +1,7 @@
 using DotNetUninstall.Core.Interaction;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Controls;
 
 namespace DotNetUninstall.Presentation.Services;
@@ -52,6 +54,20 @@ public sealed class DialogUserConfirmation : IUserConfirmation
                 DefaultButton = ContentDialogButton.Close,
             };
 
+            // Stable identifiers so UI automation can find the dialog and its buttons.
+            AutomationProperties.SetAutomationId(dialog, "ConfirmDialog");
+            dialog.Loaded += (_, _) =>
+            {
+                try
+                {
+                    TagButtons(dialog);
+                }
+                catch
+                {
+                    // Cosmetic for automation only; never let it disturb the prompt.
+                }
+            };
+
             var result = await dialog.ShowAsync().AsTask(cancellationToken).ConfigureAwait(true);
 
             return result == ContentDialogResult.Primary
@@ -66,6 +82,28 @@ public sealed class DialogUserConfirmation : IUserConfirmation
         finally
         {
             _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Gives the template's buttons fixed automation ids: <c>ConfirmPrimaryButton</c> approves,
+    /// <c>ConfirmCloseButton</c> declines.
+    /// </summary>
+    private static void TagButtons(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is Button { Name: "PrimaryButton" } primary)
+            {
+                AutomationProperties.SetAutomationId(primary, "ConfirmPrimaryButton");
+            }
+            else if (child is Button { Name: "CloseButton" } close)
+            {
+                AutomationProperties.SetAutomationId(close, "ConfirmCloseButton");
+            }
+
+            TagButtons(child);
         }
     }
 
