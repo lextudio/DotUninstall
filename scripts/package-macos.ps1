@@ -143,6 +143,7 @@ foreach ($rid in $Rids) {
   Step "Restoring runtime pack for $rid"
   dotnet restore $Project -r $rid | Out-Null
   dotnet publish $Project -c $Configuration -r $rid -p:PackageFormat=app -o $ridOut | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed for $rid (exit $LASTEXITCODE)." }
   $app = Get-ChildItem $ridOut -Directory -Filter '*.app' -Recurse | Select-Object -First 1
   if (-not $app) { throw "No .app bundle found for $rid (check Uno macOS target configuration)." }
   Info "Found bundle: $($app.FullName)"

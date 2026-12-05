@@ -107,7 +107,7 @@ public partial class App : Application
                         currentHomeDirectory: Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                         resolveHomeDirectory: HomeDirectoryLookup.Resolve);
 
-                    Debug.WriteLine($"[DotUninstall] account context: {userContext}");
+                    System.Diagnostics.Debug.WriteLine($"[DotUninstall] account context: {userContext}");
 
                     services.AddSingleton<IInstallationSource>(provider => new DotnetupSource(
                         new DotnetupExecutableLocator(homeDirectory: userContext.EffectiveHomeDirectory),
