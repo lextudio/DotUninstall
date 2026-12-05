@@ -22,6 +22,73 @@ public partial record DotnetInstallEntry(
 
 public partial record DotnetInstallEntry
 {
+    /// <summary>
+    /// Identifier of the <c>IInstallationSource</c> that owns this entry, e.g. <c>system</c>.
+    /// Tagged by the source during discovery; never inferred by the UI.
+    /// </summary>
+    public string Source { get; init; } = "system";
+
+    /// <summary>
+    /// True when removing the entry needs administrator rights. Defaults to true because platform
+    /// installs are owned by root; a source that manages user-owned installs sets it to false and
+    /// must not be forced through elevation (running it as root would also target the wrong home).
+    /// </summary>
+    public bool RequiresElevation { get; init; } = true;
+
+    /// <summary>
+    /// Installation root this entry belongs to, when the source is rooted (e.g. a user-scoped
+    /// toolchain manager). Null for sources without a single root.
+    /// </summary>
+    public string? InstallRoot { get; init; }
+
+    /// <summary>
+    /// The requirement this row represents, for sources that manage requests rather than files.
+    /// Null when the row is a plain installation that cannot be addressed by a requirement.
+    /// </summary>
+    public DotnetupRequirementTarget? RequirementTarget { get; init; }
+
+    /// <summary>
+    /// True when the entry comes from a source other than the platform installer. Drives the
+    /// visual distinction in the list; it is not a statement about safety.
+    /// </summary>
+    public bool IsExternalSource => !string.Equals(Source, "system", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Short text for the source badge: the source name, or "Installer" for platform installs.</summary>
+    public string SourceLabel => IsExternalSource ? Source : "Installer";
+
+    /// <summary>Tooltip for the source badge; always present, unlike <see cref="SourceTooltip"/>.</summary>
+    public string SourceBadgeTooltip
+        => SourceTooltip ?? "Installed by the platform installer.\nSystem-wide; removing it needs administrator rights.";
+
+    /// <summary>
+    /// Explains which source owns the entry, and where it lives. Null for platform installs, which
+    /// are the default and need no explanation.
+    /// </summary>
+    public string? SourceTooltip
+    {
+        get
+        {
+            if (!IsExternalSource)
+            {
+                return null;
+            }
+
+            var lines = new List<string> { $"Managed by {Source}", "User-level; no administrator rights needed." };
+
+            if (!string.IsNullOrWhiteSpace(InstallRoot))
+            {
+                lines.Add(InstallRoot);
+            }
+
+            if (!string.IsNullOrWhiteSpace(RequirementTarget?.SourcePath))
+            {
+                lines.Add($"from {RequirementTarget.SourcePath}");
+            }
+
+            return string.Join('\n', lines);
+        }
+    }
+
     /// <summary>Major.minor channel the entry belongs to (e.g. 8.0, 9.0) if derivable from metadata.</summary>
     public string? Channel { get; init; }
     /// <summary>Lifecycle phase (preview, active, maintenance, eol, go-live etc.) if supplied.</summary>
@@ -48,6 +115,24 @@ public partial record DotnetInstallEntry
         "ga" => "GA",
         _ => PreviewKind
     };
+    /// <summary>Stage text only when it is worth a tag: null for GA, which is the normal case.</summary>
+    public string? StageNote => IsGa ? null : StageDisplay;
+
+    /// <summary>Tag text for a release that is itself a security patch; null otherwise.</summary>
+    public string? SecurityPatchNote => SecurityStatus == SecurityStatus.SecurityPatch ? "Security patch" : null;
+
+    /// <summary>Tag text when a newer security patch exists for this install; null otherwise.</summary>
+    public string? UnpatchedNote
+        => SecurityStatus is SecurityStatus.Unpatched or SecurityStatus.UpdateNeeded ? "Unpatched" : null;
+
+    /// <summary>
+    /// Quiet one-line description for the row, e.g. "runtime · arm64". The sub-type (such as
+    /// aspnet-runtime) wins over the plain type when the source supplies one.
+    /// </summary>
+    public string KindSummary
+        => string.Join(" · ", new[] { string.IsNullOrWhiteSpace(SubType) ? Type : SubType, Architecture }
+            .Where(part => !string.IsNullOrWhiteSpace(part)));
+
     public string? UninstallCommand { get; init; }
     public string? DisplayName { get; init; }
     public string? SubType { get; init; }
@@ -65,6 +150,7 @@ public partial record DotnetInstallEntry
     public string? ReleaseDateValue => ReleaseDate?.ToString("yyyy-MM-dd");
     /// <summary>Release notes URL if provided in the metadata.</summary>
     public string? ReleaseNotesUrl { get; init; }
+    public bool HasReleaseNotes => !string.IsNullOrWhiteSpace(ReleaseNotesUrl);
 
     /// <summary>
     /// Computed stage display string used by UI badges. Simplifies XAML by removing custom ValueContent.

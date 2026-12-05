@@ -2,4 +2,5 @@
 <Solution>
   <Project Path="DotNetUninstall/DotNetUninstall.csproj" />
   <Project Path="Tooling/UninstallTooling.csproj" />
+  <Project Path="DotNetUninstall.Core.Tests/DotNetUninstall.Core.Tests.csproj" />
 </Solution>
