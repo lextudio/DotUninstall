@@ -79,7 +79,7 @@ public sealed partial class MainPage : Page
             if (App.CurrentMainWindow is not { } window) return;
 
             window.ExtendsContentIntoTitleBar = true;
-            window.SetTitleBar(TitleBarArea);
+            window.SetTitleBar(TitleBarDragRegion);
         }
         catch
         {

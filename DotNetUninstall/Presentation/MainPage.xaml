@@ -546,6 +546,11 @@
       Grid.Row="0"
       Padding="8,4,8,4"
       ColumnDefinitions="*,Auto">
+      <!-- Only this region is the drag area; the message center button stays outside it so it keeps receiving clicks. -->
+      <Border
+        x:Name="TitleBarDragRegion"
+        Grid.Column="0"
+        Background="Transparent" />
       <TextBlock
         Grid.Column="0"
         Grid.ColumnSpan="2"
