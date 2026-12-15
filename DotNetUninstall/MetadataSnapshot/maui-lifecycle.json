@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-01T19:38:18.8379177Z",
+  "lastUpdated": "2026-12-15T21:55:05.2003141Z",
   "source": "https://dotnet.microsoft.com/platform/support/policy/maui",
   "entries": [
     {
@@ -35,7 +35,7 @@
     {
       "channel": "11.0",
       "mauiVersion": ".NET MAUI 11",
-      "latestPatch": "11.0.10",
+      "latestPatch": "11.0.20",
       "eolDate": "2028-05-09"
     }
   ]
