@@ -394,7 +394,17 @@
           Loaded="Button_Loaded"
           Tag="UninstallButton"
           ToolTipService.ToolTip="Uninstall">
-          <SymbolIcon Symbol="Delete" />
+          <Grid>
+            <SymbolIcon Symbol="Delete" />
+            <!-- Shown by ApplyUninstallEnabled in the code-behind while this row is being uninstalled. -->
+            <ProgressRing
+              Width="18"
+              Height="18"
+              MinWidth="0"
+              MinHeight="0"
+              IsActive="False"
+              Visibility="Collapsed" />
+          </Grid>
         </Button>
       </Grid>
     </DataTemplate>
@@ -529,7 +539,17 @@
           Loaded="Button_Loaded"
           Tag="UninstallButton"
           ToolTipService.ToolTip="Uninstall">
-          <SymbolIcon Symbol="Delete" />
+          <Grid>
+            <SymbolIcon Symbol="Delete" />
+            <!-- Shown by ApplyUninstallEnabled in the code-behind while this row is being uninstalled. -->
+            <ProgressRing
+              Width="18"
+              Height="18"
+              MinWidth="0"
+              MinHeight="0"
+              IsActive="False"
+              Visibility="Collapsed" />
+          </Grid>
         </Button>
       </Grid>
     </DataTemplate>

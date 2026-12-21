@@ -5,6 +5,7 @@ using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Media.Animation;
 using Uno.Extensions.Navigation;
 using Windows.Foundation;
 using Windows.Graphics;
@@ -40,11 +41,15 @@ public sealed partial class MainPage : Page
         if (_vm is not null)
         {
             _vm.PropertyChanged -= VmOnPropertyChanged;
+            _vm.UninstallingChanged -= RefreshUninstallButtons;
+            _vm.AnimateRemoval = null;
         }
         _vm = DataContext as MainViewModel;
         if (_vm != null)
         {
             _vm.PropertyChanged += VmOnPropertyChanged;
+            _vm.UninstallingChanged += RefreshUninstallButtons;
+            _vm.AnimateRemoval = AnimateRemovalAsync;
             ApplyRequestedTheme();
             if (_vm.RefreshCommand.CanExecute(null))
             {
@@ -358,7 +363,112 @@ public sealed partial class MainPage : Page
             button.IsEnabled = _vm.CanUninstallEntry(entry);
             // With no icon text on the button, the tooltip is the label: the elevation hint when that is
             // what blocks it, otherwise the plain action.
-            ToolTipService.SetToolTip(button, _vm.UninstallElevationHint(entry) ?? $"Uninstall {entry.Version}");
+            var uninstalling = _vm.IsUninstalling(entry);
+            ToolTipService.SetToolTip(button, uninstalling
+                ? $"Uninstalling {entry.Version}..."
+                : _vm.UninstallElevationHint(entry) ?? $"Uninstall {entry.Version}");
+
+            if (button.Content is Panel content)
+            {
+                foreach (var child in content.Children)
+                {
+                    if (child is ProgressRing ring)
+                    {
+                        ring.IsActive = uninstalling;
+                        ring.Visibility = uninstalling ? Visibility.Visible : Visibility.Collapsed;
+                    }
+                    else
+                    {
+                        child.Visibility = uninstalling ? Visibility.Collapsed : Visibility.Visible;
+                    }
+                }
+            }
+        }
+    }
+
+    private static readonly TimeSpan RemovalDuration = TimeSpan.FromMilliseconds(300);
+
+    // Fades and folds the rows (or the whole card when its last row goes), so what is below slides up.
+    // The returned action resets the containers, which the lists may reuse for other rows.
+    private async Task<Action> AnimateRemovalAsync(
+        IReadOnlyCollection<DotnetInstallEntry> entries,
+        IReadOnlyCollection<ChannelGroup> groups)
+    {
+        var targets = new List<FrameworkElement>();
+        foreach (var item in MainPivot.Items)
+        {
+            if (item is PivotItem { Content: FrameworkElement content })
+            {
+                FindRemovalTargets(content, entries, groups, targets);
+            }
+        }
+
+        if (targets.Count == 0) return static () => { };
+
+        var storyboard = new Storyboard();
+        foreach (var target in targets)
+        {
+            var height = target.ActualHeight;
+            target.MinHeight = 0;
+            target.Height = height;
+            AddAnimation(target, "Opacity", target.Opacity);
+            AddAnimation(target, "Height", height);
+        }
+
+        var completed = new TaskCompletionSource();
+        storyboard.Completed += (_, _) => completed.TrySetResult();
+        storyboard.Begin();
+        // The timeout only matters if the animation is never ticked, e.g. for a minimized window.
+        await Task.WhenAny(completed.Task, Task.Delay(RemovalDuration * 3));
+
+        return () =>
+        {
+            storyboard.Stop();
+            foreach (var target in targets)
+            {
+                target.ClearValue(HeightProperty);
+                target.ClearValue(MinHeightProperty);
+            }
+        };
+
+        void AddAnimation(FrameworkElement target, string property, double from)
+        {
+            var animation = new DoubleAnimation
+            {
+                From = from,
+                To = 0,
+                Duration = new Duration(RemovalDuration),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
+                EnableDependentAnimation = true,
+            };
+            Storyboard.SetTarget(animation, target);
+            Storyboard.SetTargetProperty(animation, property);
+            storyboard.Children.Add(animation);
+        }
+    }
+
+    private static void FindRemovalTargets(
+        DependencyObject node,
+        IReadOnlyCollection<DotnetInstallEntry> entries,
+        IReadOnlyCollection<ChannelGroup> groups,
+        List<FrameworkElement> targets)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+        {
+            var child = VisualTreeHelper.GetChild(node, i);
+            if (child is Border { Tag: "ChannelCard", DataContext: ChannelGroup group } card && groups.Contains(group))
+            {
+                // The card's container includes its margin, so nothing jumps when the card is removed.
+                targets.Add(VisualTreeHelper.GetParent(card) as ContentPresenter ?? (FrameworkElement)card);
+            }
+            else if (child is ListViewItem { Content: DotnetInstallEntry entry } row && entries.Contains(entry))
+            {
+                if (row.ActualHeight > 0) targets.Add(row);
+            }
+            else
+            {
+                FindRemovalTargets(child, entries, groups, targets);
+            }
         }
     }
 

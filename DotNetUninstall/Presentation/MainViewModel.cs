@@ -59,6 +59,21 @@ public partial class MainViewModel : ObservableObject
     public bool CanUninstallEntry(DotnetInstallEntry? entry)
         => entry is { CanUninstall: true } && (!entry.RequiresElevation || CanPerformUninstalls);
 
+    // By reference: two rows may be equal records, and only the clicked one is being removed.
+    private readonly HashSet<DotnetInstallEntry> _uninstalling = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Whether this row's uninstall is running, from the approval until the row is gone.</summary>
+    public bool IsUninstalling(DotnetInstallEntry? entry) => entry is not null && _uninstalling.Contains(entry);
+
+    /// <summary>Raised on the UI thread when the result of <see cref="IsUninstalling"/> changes.</summary>
+    public event Action? UninstallingChanged;
+
+    /// <summary>
+    /// Set by the view to animate rows and whole channel cards out. It is awaited before the items are
+    /// taken out of the collections and returns the cleanup to run afterwards.
+    /// </summary>
+    public Func<IReadOnlyCollection<DotnetInstallEntry>, IReadOnlyCollection<ChannelGroup>, Task<Action>>? AnimateRemoval { get; set; }
+
     [ObservableProperty]
     private bool isLoading;
 
@@ -250,7 +265,8 @@ public partial class MainViewModel : ObservableObject
 
     public async Task RefreshAsync()
     {
-        if (IsLoading) return;
+        // A running uninstall updates the list itself when it ends.
+        if (IsLoading || _uninstalling.Count > 0) return;
         IsLoading = true;
         ErrorMessage = null;
         StatusMessage = "Refreshing...";
@@ -258,7 +274,10 @@ public partial class MainViewModel : ObservableObject
         RuntimeItems.Clear();
         try
         {
-            await ListFromEmbeddedAsync();
+            if (await DiscoverEntriesAsync() is { } entries)
+            {
+                AddEntries(entries);
+            }
             BuildGroups();
             StatusMessage = $"Loaded {TotalCount} entries.";
         }
@@ -486,7 +505,8 @@ public partial class MainViewModel : ObservableObject
         DotnetupStatusMessage = dotnetup?.Message;
     }
 
-    private async Task ListFromEmbeddedAsync()
+    /// <summary>Lists the installs with their metadata, or null (with the error message set) on failure.</summary>
+    private async Task<List<DotnetInstallEntry>?> DiscoverEntriesAsync()
     {
         var parsed = new List<DotnetInstallEntry>();
         try
@@ -500,7 +520,7 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             ErrorMessage = ex.Message;
-            return;
+            return null;
         }
 
         if (!IsMetadataEnabledInSession)
@@ -509,7 +529,7 @@ public partial class MainViewModel : ObservableObject
             IsUsingCachedLive = false;
         }
 
-        // Prepare metadata before adding to observable collections
+        // Prepare metadata before building the final entries
         if (IsMetadataEnabledInSession)
         {
             try
@@ -526,7 +546,7 @@ public partial class MainViewModel : ObservableObject
             }
         }
 
-        int sdkCount = 0, rtCount = 0;
+        var entries = new List<DotnetInstallEntry>(parsed.Count);
         foreach (var baseEntry in parsed)
         {
             DotnetInstallEntry finalEntry = baseEntry;
@@ -571,18 +591,18 @@ public partial class MainViewModel : ObservableObject
                 catch { }
             }
 
-            if (finalEntry.Type == "sdk")
-            {
-                SdkItems.Add(finalEntry);
-                sdkCount++;
-            }
-            else
-            {
-                RuntimeItems.Add(finalEntry);
-                rtCount++;
-            }
+            entries.Add(finalEntry);
         }
-        StatusMessage = $"SDKs: {sdkCount}, Runtimes: {rtCount}";
+
+        return entries;
+    }
+
+    private void AddEntries(IEnumerable<DotnetInstallEntry> entries)
+    {
+        foreach (var entry in entries)
+        {
+            (entry.Type == "sdk" ? SdkItems : RuntimeItems).Add(entry);
+        }
     }
 
     private static readonly Uri ReleaseMetadataIndex = new("https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json");
@@ -1126,19 +1146,98 @@ public partial class MainViewModel : ObservableObject
                 }
                 return;
             }
-            var result = await _inventory.UninstallAsync(entry);
+            SetUninstalling(entry, true);
+            // Off the UI thread, so the progress ring keeps turning whatever a source does synchronously.
+            var result = await Task.Run(() => _inventory.UninstallAsync(entry));
             if (!result.Succeeded)
             {
                 ErrorMessage = result.Message ?? "Uninstall failed.";
             }
+            // Also after a failure: the tool may have removed something before it failed.
+            await ReconcileAfterUninstallAsync();
+            StatusMessage = result.Succeeded ? $"Uninstalled {entry.Type} {entry.Version}." : "Uninstall failed.";
         }
         catch (Exception ex)
         {
             ErrorMessage = ex.Message;
+            StatusMessage = "Uninstall failed.";
         }
         finally
         {
-            await RefreshAsync();
+            SetUninstalling(entry, false);
+        }
+    }
+
+    private void SetUninstalling(DotnetInstallEntry entry, bool value)
+    {
+        if (value ? _uninstalling.Add(entry) : _uninstalling.Remove(entry))
+        {
+            UninstallingChanged?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Brings the list in line with the machine after an uninstall. Rows that are gone are animated out
+    /// in place, which keeps the other cards as they are; anything else rebuilds the list.
+    /// </summary>
+    private async Task ReconcileAfterUninstallAsync()
+    {
+        if (IsLoading) return;
+        IsLoading = true;
+        try
+        {
+            if (await DiscoverEntriesAsync() is not { } entries) return;
+
+            var added = new List<DotnetInstallEntry>(entries);
+            var gone = SdkItems.Concat(RuntimeItems).Where(e => !added.Remove(e)).ToList();
+            if (added.Count > 0)
+            {
+                SdkItems.Clear();
+                RuntimeItems.Clear();
+                AddEntries(entries);
+                BuildGroups();
+            }
+            else if (gone.Count > 0)
+            {
+                await RemoveEntriesAsync(gone);
+            }
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task RemoveEntriesAsync(List<DotnetInstallEntry> gone)
+    {
+        var goneSet = new HashSet<DotnetInstallEntry>(gone, ReferenceEqualityComparer.Instance);
+        var emptied = GroupedSdkItems.Concat(GroupedRuntimeItems).Where(g => g.Items.All(goneSet.Contains)).ToList();
+
+        Action? cleanup = null;
+        if (AnimateRemoval is { } animate)
+        {
+            try { cleanup = await animate(goneSet, emptied); }
+            catch { /* The animation is cosmetic; the rows are removed regardless. */ }
+        }
+
+        foreach (var groups in new[] { GroupedSdkItems, GroupedRuntimeItems })
+        {
+            foreach (var group in groups.ToList())
+            {
+                if (emptied.Contains(group)) groups.Remove(group);
+                else RemoveByReference(group.Items, goneSet);
+            }
+        }
+        RemoveByReference(SdkItems, goneSet);
+        RemoveByReference(RuntimeItems, goneSet);
+        cleanup?.Invoke();
+    }
+
+    private static void RemoveByReference(ObservableCollection<DotnetInstallEntry> items, HashSet<DotnetInstallEntry> gone)
+    {
+        for (var i = items.Count - 1; i >= 0; i--)
+        {
+            if (gone.Contains(items[i])) items.RemoveAt(i);
         }
     }
 

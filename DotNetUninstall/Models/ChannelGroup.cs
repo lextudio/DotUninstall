@@ -1,10 +1,13 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using NuGet.Versioning;
 
 namespace DotNetUninstall.Models;
 
-public sealed class ChannelGroup
+public sealed class ChannelGroup : INotifyPropertyChanged
 {
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     public string Channel { get; }
     public ObservableCollection<DotnetInstallEntry> Items { get; }
     public string? ReleaseType { get; }    // lts | sts
@@ -27,10 +30,10 @@ public sealed class ChannelGroup
     public string? LatestSecurityRuntimeVersion { get; }
     // Security update presence no longer surfaced as separate badge; we track only if latest relevant is security.
     public bool HasSecurityUpdate => false; // retained for backwards compatibility (always false now)
-    public bool IsLatestSecuritySdkInstalled { get; }
-    public bool IsLatestSecurityRuntimeInstalled { get; }
-    public bool IsLatestSdkInstalled { get; }
-    public bool IsLatestRuntimeInstalled { get; }
+    public bool IsLatestSecuritySdkInstalled => IsInstalled("sdk", LatestSecuritySdkVersion);
+    public bool IsLatestSecurityRuntimeInstalled => IsInstalled("runtime", LatestSecurityRuntimeVersion);
+    public bool IsLatestSdkInstalled => IsInstalled("sdk", LatestSdkVersion);
+    public bool IsLatestRuntimeInstalled => IsInstalled("runtime", LatestRuntimeVersion);
     public bool IsSdkGroup { get; }
     public string ChannelDownloadUrl { get; }
     // Relevant (tab-specific) latest version properties
@@ -93,27 +96,35 @@ public sealed class ChannelGroup
         LatestSecuritySdkVersion = latestSecuritySdkVersion;
         LatestSecurityRuntimeVersion = latestSecurityRuntimeVersion;
         IsSdkGroup = isSdkGroup;
-        // Determine if latest versions are installed (simple string match)
-        if (!string.IsNullOrWhiteSpace(LatestSdkVersion))
-        {
-            IsLatestSdkInstalled = Items.Any(i => i.Type == "sdk" && string.Equals(i.Version, LatestSdkVersion, StringComparison.OrdinalIgnoreCase));
-        }
-        if (!string.IsNullOrWhiteSpace(LatestRuntimeVersion))
-        {
-            IsLatestRuntimeInstalled = Items.Any(i => i.Type == "runtime" && string.Equals(i.Version, LatestRuntimeVersion, StringComparison.OrdinalIgnoreCase));
-        }
-        if (!string.IsNullOrWhiteSpace(LatestSecuritySdkVersion))
-        {
-            IsLatestSecuritySdkInstalled = Items.Any(i => i.Type == "sdk" && string.Equals(i.Version, LatestSecuritySdkVersion, StringComparison.OrdinalIgnoreCase));
-        }
-        if (!string.IsNullOrWhiteSpace(LatestSecurityRuntimeVersion))
-        {
-            IsLatestSecurityRuntimeInstalled = Items.Any(i => i.Type == "runtime" && string.Equals(i.Version, LatestSecurityRuntimeVersion, StringComparison.OrdinalIgnoreCase));
-        }
         ChannelDownloadUrl = $"https://dotnet.microsoft.com/download/dotnet/{Channel}"; // Generic channel landing page
         LifecycleState = ComputeLifecycleState();
         LatestRelevantIsSecurity = latestRelevantIsSecurity;
+
+        // Rows are removed in place after an uninstall; refresh what the card header derives from them.
+        Items.CollectionChanged += (_, _) =>
+        {
+            foreach (var name in ItemDependentProperties)
+            {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+            }
+        };
     }
+
+    private static readonly string[] ItemDependentProperties =
+    [
+        nameof(InstalledCountText),
+        nameof(UnpatchedCount),
+        nameof(AttentionText),
+        nameof(IsLatestRelevantInstalled),
+        nameof(ShowLatestRelevantMissing),
+        nameof(ShowLatestRelevantMissingSecurity),
+        nameof(ShowLatestRelevantMissingNormal),
+    ];
+
+    // Simple string match against the versions listed in this channel.
+    private bool IsInstalled(string type, string? version)
+        => !string.IsNullOrWhiteSpace(version)
+            && Items.Any(i => i.Type == type && string.Equals(i.Version, version, StringComparison.OrdinalIgnoreCase));
 
     private sealed class NuGetVersionDescComparer : IComparer<NuGetVersion?>
     {
