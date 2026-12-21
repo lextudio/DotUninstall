@@ -1,10 +1,13 @@
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
 using Uno.Extensions.Navigation;
+using Windows.Foundation;
+using Windows.Graphics;
 
 namespace DotNetUninstall.Presentation;
 
@@ -80,11 +83,44 @@ public sealed partial class MainPage : Page
 
             window.ExtendsContentIntoTitleBar = true;
             window.SetTitleBar(TitleBarDragRegion);
+
+            MessageCenterButton.LayoutUpdated -= OnMessageCenterButtonLayoutUpdated;
+            MessageCenterButton.LayoutUpdated += OnMessageCenterButtonLayoutUpdated;
+            UpdateTitleBarPassthrough();
         }
         catch
         {
             // Title bar integration is cosmetic; the app works with the default title bar.
         }
+    }
+
+    private RectInt32 _titleBarPassthrough;
+
+    private void OnMessageCenterButtonLayoutUpdated(object? sender, object e) => UpdateTitleBarPassthrough();
+
+    // Uno always makes the full-width strip of the standard title bar height a caption (drag) region, in
+    // addition to the element given to SetTitleBar. The message center button overlaps that strip, so it
+    // must be registered as a passthrough region or presses on its upper part drag the window instead.
+    private void UpdateTitleBarPassthrough()
+    {
+        if (App.CurrentMainWindow is not { } window || MessageCenterButton.XamlRoot is not { } root) return;
+
+        // Region rects are in physical pixels relative to the window content.
+        var scale = root.RasterizationScale;
+        var bounds = MessageCenterButton.TransformToVisual(null).TransformBounds(
+            new Rect(0, 0, MessageCenterButton.ActualWidth, MessageCenterButton.ActualHeight));
+        var left = (int)Math.Floor(bounds.Left * scale);
+        var top = (int)Math.Floor(bounds.Top * scale);
+        var rect = new RectInt32(
+            left,
+            top,
+            (int)Math.Ceiling(bounds.Right * scale) - left,
+            (int)Math.Ceiling(bounds.Bottom * scale) - top);
+        if (rect.Width <= 0 || rect.Height <= 0 || rect.Equals(_titleBarPassthrough)) return;
+
+        InputNonClientPointerSource.GetForWindowId(window.AppWindow.Id)
+            .SetRegionRects(NonClientRegionKind.Passthrough, [rect]);
+        _titleBarPassthrough = rect;
     }
 
     private bool _warningRevealed;
@@ -155,6 +191,7 @@ public sealed partial class MainPage : Page
 
     private void MainPage_Unloaded(object sender, RoutedEventArgs e)
     {
+        MessageCenterButton.LayoutUpdated -= OnMessageCenterButtonLayoutUpdated;
         StopMacSystemThemeSync();
     }
 
