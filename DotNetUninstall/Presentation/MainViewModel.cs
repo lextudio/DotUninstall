@@ -83,6 +83,17 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string? errorMessage;
 
+    public bool ShowErrorBanner => !string.IsNullOrWhiteSpace(ErrorMessage);
+
+    partial void OnErrorMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(ShowErrorBanner));
+        RaiseBannerNotificationStateChanged();
+    }
+
+    /// <summary>Raised when an uninstall ended with an error, so the view can open the message center.</summary>
+    public event Action? UninstallFailed;
+
     // Legacy properties retained for minimal XAML changes but now constant
     [ObservableProperty]
     private bool hasUninstallTool = true; // Always true: using embedded logic
@@ -184,7 +195,8 @@ public partial class MainViewModel : ObservableObject
             : null;
 
     public int ActiveBannerCount
-        => (ShowSnapshotBanner ? 1 : 0)
+        => (ShowErrorBanner ? 1 : 0)
+        + (ShowSnapshotBanner ? 1 : 0)
         + (ShowCachedLiveBanner ? 1 : 0)
         + (ShowUpdateBanner ? 1 : 0)
         + (ShowElevationWarning ? 1 : 0)
@@ -448,8 +460,15 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void DismissError()
+    {
+        ErrorMessage = null;
+    }
+
+    [RelayCommand]
     private void DismissAllBanners()
     {
+        ErrorMessage = null;
         IsSnapshotBannerDismissed = true;
         IsCachedLiveBannerDismissed = true;
         IsUpdateBannerDismissed = true;
@@ -1120,6 +1139,15 @@ public partial class MainViewModel : ObservableObject
     private async Task UninstallAsync(DotnetInstallEntry? entry)
     {
         if (entry == null) return;
+        await UninstallEntryAsync(entry);
+        if (ShowErrorBanner)
+        {
+            UninstallFailed?.Invoke();
+        }
+    }
+
+    private async Task UninstallEntryAsync(DotnetInstallEntry entry)
+    {
         // The UI disables the button, but the command is the actual gate.
         if (entry.RequiresElevation && !CanPerformUninstalls)
         {
@@ -1149,12 +1177,13 @@ public partial class MainViewModel : ObservableObject
             SetUninstalling(entry, true);
             // Off the UI thread, so the progress ring keeps turning whatever a source does synchronously.
             var result = await Task.Run(() => _inventory.UninstallAsync(entry));
-            if (!result.Succeeded)
-            {
-                ErrorMessage = result.Message ?? "Uninstall failed.";
-            }
             // Also after a failure: the tool may have removed something before it failed.
             await ReconcileAfterUninstallAsync();
+            if (!result.Succeeded)
+            {
+                // Last, so a failing re-scan cannot replace the reason the uninstall failed.
+                ErrorMessage = $"Could not uninstall {entry.Type} {entry.Version}. {result.Message}".TrimEnd();
+            }
             StatusMessage = result.Succeeded ? $"Uninstalled {entry.Type} {entry.Version}." : "Uninstall failed.";
         }
         catch (Exception ex)

@@ -640,6 +640,19 @@
                 <muxc:InfoBar
                   IsOpen="True"
                   Closing="OnInfoBarClosing"
+                  Visibility="{Binding ShowErrorBanner, Converter={StaticResource BoolToVisibilityConverter}}"
+                  IsClosable="True"
+                  CloseButtonCommand="{Binding DismissErrorCommand}"
+                  Severity="Error"
+                  Title="Error">
+                  <TextBlock
+                    IsTextSelectionEnabled="True"
+                    Text="{Binding ErrorMessage}"
+                    TextWrapping="Wrap" />
+                </muxc:InfoBar>
+                <muxc:InfoBar
+                  IsOpen="True"
+                  Closing="OnInfoBarClosing"
                   Visibility="{Binding ShowSnapshotBanner, Converter={StaticResource BoolToVisibilityConverter}}"
                   IsClosable="True"
                   CloseButtonCommand="{Binding DismissSnapshotBannerCommand}"

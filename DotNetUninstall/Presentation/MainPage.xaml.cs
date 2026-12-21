@@ -42,6 +42,7 @@ public sealed partial class MainPage : Page
         {
             _vm.PropertyChanged -= VmOnPropertyChanged;
             _vm.UninstallingChanged -= RefreshUninstallButtons;
+            _vm.UninstallFailed -= ShowMessageCenter;
             _vm.AnimateRemoval = null;
         }
         _vm = DataContext as MainViewModel;
@@ -49,6 +50,7 @@ public sealed partial class MainPage : Page
         {
             _vm.PropertyChanged += VmOnPropertyChanged;
             _vm.UninstallingChanged += RefreshUninstallButtons;
+            _vm.UninstallFailed += ShowMessageCenter;
             _vm.AnimateRemoval = AnimateRemovalAsync;
             ApplyRequestedTheme();
             if (_vm.RefreshCommand.CanExecute(null))
@@ -136,7 +138,11 @@ public sealed partial class MainPage : Page
     {
         if (_warningRevealed) return;
         _warningRevealed = true;
+        ShowMessageCenter();
+    }
 
+    private void ShowMessageCenter()
+    {
         void Show()
         {
             try { MessageCenterButton.Flyout?.ShowAt(MessageCenterButton); }

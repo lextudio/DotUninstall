@@ -62,6 +62,31 @@ public static class DevFlowActions
             return "{\"started\":true}";
         });
 
+    [DevFlowAction("messages.status", Description = "The texts shown in the open message center flyout, and the badge count.")]
+    public static string MessagesStatus()
+        => OnUiThread(() =>
+        {
+            var root = App.CurrentMainWindow?.Content;
+            var popups = root?.XamlRoot is { } xamlRoot ? VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot) : [];
+            var texts = new List<string>();
+            foreach (var popup in popups)
+            {
+                if (popup.Child is { } child) CollectVisibleText(child, texts);
+            }
+
+            return System.Text.Json.JsonSerializer.Serialize(new { active = FindViewModel(root)?.ActiveBannerCount, openPopups = popups.Count, texts });
+        });
+
+    private static void CollectVisibleText(DependencyObject node, List<string> texts)
+    {
+        if (node is UIElement { Visibility: Visibility.Collapsed }) return;
+        if (node is TextBlock { Text.Length: > 0 } text) texts.Add(text.Text);
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+        {
+            CollectVisibleText(VisualTreeHelper.GetChild(node, i), texts);
+        }
+    }
+
     private static MainViewModel? FindViewModel(DependencyObject? root)
     {
         if (root is null) return null;
